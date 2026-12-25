@@ -31,8 +31,11 @@ async function hashPassword(password: string) {
   return ['scrypt', COST.N, COST.r, COST.p, salt.toString('hex'), hash.toString('hex')].join('$')
 }
 
+const isOldFormat = (stored: string) => !stored.startsWith('scrypt$')
+
 async function checkPassword(password: string, stored: string) {
-  const [, N, r, p, salt, hash] = stored.split('$')
+  // The first drafts stored `salt:hash`, made with Node's default cost.
+  const [, N, r, p, salt, hash] = (isOldFormat(stored) ? `scrypt$16384$8$1$${stored.replace(':', '$')}` : stored).split('$')
   const cost = { N: Number(N), r: Number(r), p: Number(p), maxmem: COST.maxmem }
   const actual = await inTurn(() => derive(password, Buffer.from(salt, 'hex'), 64, cost))
   return timingSafeEqual(actual, Buffer.from(hash, 'hex'))
@@ -166,6 +169,9 @@ export function createAuth({ db, inviteCode, openFirstSignup, secureCookies, cli
     const user = db.prepare('SELECT id, password FROM users WHERE email = ?').get(input.email) as { id: string; password: string } | undefined
     if (!(await checkPassword(input.password, user?.password ?? (await nobody))) || !user) {
       return c.json({ error: 'Wrong email or password' }, 401)
+    }
+    if (isOldFormat(user.password)) {
+      db.prepare('UPDATE users SET password = ? WHERE id = ?').run(await hashPassword(input.password), user.id)
     }
     forgetTries(c, input.email)
     startSession(c, user.id)

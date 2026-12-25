@@ -45,7 +45,9 @@ The settings are in `railway.json`. In Railway:
 
 ## Backups
 
-The server saves a copy of the whole database once a day in `backups/`, next to the database, and keeps 14. To go back to one, stop the server and put that file in place of `budget.db`. Those copies are on the same disk, so also download a backup from Preferences now and then. That file can be restored from Preferences, into any account.
+The server saves a copy of the whole database once a day in `backups/`, next to the database, and keeps 14. To go back to one, stop the server and delete `budget.db-wal` and `budget.db-shm` if they are there, and put the copy in place of `budget.db`. Those copies are on the same disk, so also download a backup from Preferences now and then. That file can be restored from Preferences, into any account.
+
+## Security
 
 In production, the app must be served over https, because the sign-in cookie is only sent on secure connections.
 

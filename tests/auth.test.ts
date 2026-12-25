@@ -1,3 +1,4 @@
+import { scryptSync } from 'node:crypto'
 import { expect, test } from 'vitest'
 import { createServerApp } from '../server/app.ts'
 import { setPassword } from '../server/auth.ts'
@@ -25,6 +26,17 @@ test('sign up, sign out and sign in again', async () => {
   expect((await me(cookie)).status).toBe(401)
   const login = await post('/login', { email: 'A@example.com', password: 'correct horse battery' })
   expect((await me(cookieOf(login))).status).toBe(200)
+})
+
+test('an account from the first drafts can still sign in, and its password is stored the stronger way', async () => {
+  const { db, post } = setup()
+  await post('/signup', person('a@example.com'))
+  const salt = Buffer.alloc(16, 7)
+  db.prepare('UPDATE users SET password = ?').run(`${salt.toString('hex')}:${scryptSync('correct horse battery', salt, 64).toString('hex')}`)
+  expect((await post('/login', { email: 'a@example.com', password: 'wrong password' })).status).toBe(401)
+  expect((await post('/login', { email: 'a@example.com', password: 'correct horse battery' })).status).toBe(200)
+  expect(db.prepare('SELECT password FROM users').pluck().get()).toMatch(/^scrypt\$32768\$/)
+  expect((await post('/login', { email: 'a@example.com', password: 'correct horse battery' })).status).toBe(200)
 })
 
 test('after the first account, strangers cannot sign up', async () => {
