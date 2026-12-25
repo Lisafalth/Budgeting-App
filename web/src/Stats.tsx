@@ -126,8 +126,8 @@ export function Stats() {
           <ul className="ranking">{data.categories.map((c) => {
             const category = categories.find((x) => x.id === c.categoryId)!
             return (
-              <li key={c.categoryId}>
-                <CategoryIcon icon={category.icon} />
+              <li key={c.categoryId} data-color={category.color}>
+                <CategoryIcon category={category} />
                 <span className="ranking-text"><b>{category.name}</b><strong>{formatRound(c.spent)}</strong></span>
                 <span className="bar" aria-hidden><i style={{ width: `${(c.spent / largest) * 100}%` }} /></span>
                 <span className="ranking-foot"><small>{data.spent ? Math.round((c.spent / data.spent) * 100) : 0}% of spending</small>{data.hasPrevious && <Change now={c.spent} before={c.previousSamePoint} />}</span>

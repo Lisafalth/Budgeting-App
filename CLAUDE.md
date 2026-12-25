@@ -1,4 +1,4 @@
-# Lisa: notes for Claude
+# Budgeting app: notes for Claude
 
 Personal budgeting app. Used mostly on a phone, by one person now and maybe friends later. See README.md for commands and layout.
 
@@ -16,7 +16,7 @@ Personal budgeting app. Used mostly on a phone, by one person now and maybe frie
 
 ## Look
 
-Leaf green, pink and white, with caladium leaves. Anton only for page titles and headline figures; everything else in Schibsted Grotesk. No yellow.
+Deep green, warm pink (never purple-tinted) and white. No yellow, no plant drawings, no "Lisa" as a name in the app. Each category has its own soft colour from `CATEGORY_COLORS`, used for its icon and its bars everywhere. Anton only for page titles and headline figures; everything else in Schibsted Grotesk.
 
 ## Before saying it is done
 

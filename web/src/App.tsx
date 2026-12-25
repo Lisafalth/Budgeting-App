@@ -61,11 +61,11 @@ function Shell({ me }: { me: Me }) {
   return (
     <AppProvider value={app}>
       <div className="shell" data-page={page}>
-        <header className="top"><b className="logo">Lisa</b>{PREVIEW && <span>Preview with sample data</span>}
+        <header className="top"><b className="logo">My budget</b>{PREVIEW && <span>Preview with sample data</span>}
           <a className="icon-button" href="#preferences" aria-label="Preferences"><Gear aria-hidden /></a>
         </header>
         <nav aria-label="Main">
-          <b className="logo">Lisa</b>
+          <b className="logo">My budget</b>
           {TABS.slice(0, 2).map(link)}
           <button className="add" onClick={() => setSheet({ kind: 'entry' })}><Plus aria-hidden /><span>Add</span></button>
           {TABS.slice(2).map(link)}

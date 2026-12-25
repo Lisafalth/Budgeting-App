@@ -70,6 +70,13 @@ const MIGRATIONS = [
   UPDATE recurring SET subscription = 1
     WHERE type = 'expense' AND category_id IN (SELECT id FROM categories WHERE icon = 'tv');
   `,
+  `
+  ALTER TABLE categories ADD COLUMN color TEXT NOT NULL DEFAULT 'denim';
+  UPDATE categories SET color = CASE icon
+    WHEN 'home' THEN 'clay' WHEN 'zap' THEN 'sky' WHEN 'basket' THEN 'leaf' WHEN 'food' THEN 'coral'
+    WHEN 'bus' THEN 'blue' WHEN 'tv' THEN 'lavender' WHEN 'heart' THEN 'rose' WHEN 'bag' THEN 'apricot'
+    WHEN 'ticket' THEN 'teal' WHEN 'piggy' THEN 'sage' WHEN 'dots' THEN 'stone' ELSE 'denim' END;
+  `,
 ]
 
 export function openDatabase(path: string): Database.Database {
@@ -88,7 +95,7 @@ export function openDatabase(path: string): Database.Database {
 
 type Row = Record<string, any>
 
-const toCategory = (r: Row): Category => ({ id: r.id, name: r.name, icon: r.icon, sort: r.sort, archived: !!r.archived })
+const toCategory = (r: Row): Category => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, sort: r.sort, archived: !!r.archived })
 const toRecurring = (r: Row): Recurring => ({
   id: r.id, type: r.type, name: r.name, amount: r.amount, categoryId: r.category_id,
   everyMonths: r.every_months, day: r.day, nextDate: r.next_date, active: !!r.active,
@@ -119,8 +126,8 @@ export class SqliteStore implements Store {
   }
   saveCategory(userId: string, c: Category) {
     this.db.prepare(`
-      INSERT INTO categories (id, user_id, name, icon, sort, archived) VALUES (@id, @userId, @name, @icon, @sort, @archived)
-      ON CONFLICT(id) DO UPDATE SET name = @name, icon = @icon, sort = @sort, archived = @archived WHERE user_id = @userId
+      INSERT INTO categories (id, user_id, name, icon, color, sort, archived) VALUES (@id, @userId, @name, @icon, @color, @sort, @archived)
+      ON CONFLICT(id) DO UPDATE SET name = @name, icon = @icon, color = @color, sort = @sort, archived = @archived WHERE user_id = @userId
     `).run({ ...c, userId, archived: Number(c.archived) })
   }
 

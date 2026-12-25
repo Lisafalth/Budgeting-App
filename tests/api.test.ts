@@ -163,6 +163,16 @@ describe.each([['sqlite', sqliteStore], ['memory', () => new MemoryStore()]])('%
     expect((await ian('POST', '/onboarding', input)).status).toBe(400)
   })
 
+  test('categories have a colour that can be changed to another known one', async () => {
+    const { ian, me } = await start()
+    expect(new Set(me.categories.map((c) => c.color)).size).toBe(me.categories.length)
+    const [home] = me.categories
+    const input = { name: home.name, icon: home.icon, color: 'teal' }
+    await ian('PUT', `/categories/${home.id}`, input)
+    expect((await ian<Me>('GET', '/me')).body.categories[0].color).toBe('teal')
+    expect((await ian('PUT', `/categories/${home.id}`, { ...input, color: 'url(x)' })).status).toBe(400)
+  })
+
   test('bad input is refused with a readable message', async () => {
     const { ian, category } = await start()
     const food = category('Groceries')

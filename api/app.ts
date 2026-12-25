@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { addMonths, isDate, periodOf } from '../shared/dates.ts'
 import { DEFAULT_CATEGORIES } from '../shared/defaults.ts'
 import { MAX_AMOUNT } from '../shared/money.ts'
-import type { Category, DateStr, Me, Recurring, Transaction } from '../shared/types.ts'
+import { CATEGORY_COLORS, type Category, type DateStr, type Me, type Recurring, type Transaction } from '../shared/types.ts'
 import { getOverview, getStats, postDue, skipToFuture } from './budget.ts'
 import type { Store } from './store.ts'
 
@@ -43,6 +43,7 @@ const recurringInput = z.object({
 const categoryInput = z.object({
   name: z.string().trim().min(1, 'Give the category a name').max(30),
   icon: z.string().max(20),
+  color: z.enum(CATEGORY_COLORS),
 })
 const startDay = z.number().int().min(1).max(28)
 const firstPayment = z.object({ amount, date }).nullable()
@@ -258,7 +259,7 @@ export function createApi({ store, today, currentUser }: ApiOptions) {
       [t.date, t.type, (t.amount / 100).toFixed(2), cell(names.get(t.categoryId ?? '') ?? ''), cell(t.note)].join(','))
     return c.body(`\uFEFFDate,Type,Amount (SEK),Category,Note\n${rows.join('\n')}\n`, 200, {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="lisa-budget.csv"',
+      'Content-Disposition': 'attachment; filename="budget.csv"',
     })
   })
 

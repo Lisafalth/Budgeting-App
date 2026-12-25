@@ -1,9 +1,8 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { formatKr, formatRound } from '../../shared/money.ts'
 import type { Category, Overview, Transaction } from '../../shared/types.ts'
 import { useOverview } from './api.ts'
 import { dayName, shortDate } from './format.ts'
-import { Leaves } from './Leaves.tsx'
 import { useSubscriptions } from './Subscriptions.tsx'
 import { CategoryIcon, Empty, LoadProblem, PeriodPicker, useApp } from './ui.tsx'
 
@@ -21,7 +20,6 @@ function Hero({ data }: { data: Overview }) {
   ]
   return (
     <section className="hero" aria-label="This month">
-      <Leaves />
       <p>{income === 0 ? 'No income yet. Costs this month' : over ? 'Over your income by' : past ? 'Left over' : 'Left to spend'}</p>
       <strong className="figure">{formatRound(Math.abs(data.left))}</strong>
       <p className="hero-note">
@@ -47,15 +45,16 @@ export function CategoryMeter({ category, spent, upcoming, budget, onClick }: {
   const over = budget > 0 && total > budget
   const whole = Math.max(budget, total, 1)
   return (
-    <button className="meter-row" onClick={onClick}>
-      <CategoryIcon icon={category.icon} />
+    <button className="meter-row" data-color={category.color} onClick={onClick}>
+      <CategoryIcon category={category} />
       <span className="meter-text"><b>{category.name}</b>
         <span className={over ? 'over' : ''}>
+          {over && <TriangleAlert size={16} aria-hidden />}
           {budget === 0 ? 'No limit' : over ? `${formatRound(total - budget)} over` : `${formatRound(budget - total)} left`}
         </span>
       </span>
       <span className="meter" aria-hidden>
-        {spent > 0 && <i className={over ? 'spent over' : 'spent'} style={{ width: `${(spent / whole) * 100}%` }} />}
+        {spent > 0 && <i className="spent" style={{ width: `${(spent / whole) * 100}%` }} />}
         {upcoming > 0 && <i className="planned" style={{ width: `${(upcoming / whole) * 100}%` }} />}
       </span>
       <small>{[(spent > 0 || upcoming === 0) && formatRound(spent), upcoming > 0 && `${formatRound(upcoming)} to come`].filter(Boolean).join(' + ')}{budget > 0 && ` of ${formatRound(budget)}`}</small>
@@ -70,7 +69,7 @@ export function EntryRow({ entry, showDate }: { entry: Transaction; showDate?: b
   const detail = [showDate && dayName(entry.date), entry.note && category?.name, entry.source === 'recurring' && 'Recurring'].filter(Boolean).join(', ')
   return (
     <li><button className="row" onClick={() => open({ kind: 'entry', entry })}>
-      <CategoryIcon icon={category?.icon ?? null} />
+      <CategoryIcon category={category} />
       <span><b>{title}</b>{detail && <small>{detail}</small>}</span>
       <strong className={entry.type}>{entry.type === 'income' ? '+' : ''}{formatKr(entry.amount)}</strong>
     </button></li>
@@ -117,7 +116,7 @@ export function Home() {
             <h2>Coming up</h2>
             <ul className="rows">{data.upcoming.map((u) => (
               <li key={u.recurringId + u.date} className="row">
-                <CategoryIcon icon={categories.find((c) => c.id === u.categoryId)?.icon ?? null} />
+                <CategoryIcon category={categories.find((c) => c.id === u.categoryId)} />
                 <span><b>{u.name}</b><small>{shortDate(u.date)}</small></span>
                 <strong className={u.type}>{u.type === 'income' ? '+' : ''}{formatKr(u.amount)}</strong>
               </li>

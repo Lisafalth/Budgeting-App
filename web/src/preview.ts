@@ -73,7 +73,12 @@ function sampleData(today: string): UserData {
 
 function load(): Record<string, UserData> | null {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    const saved: Record<string, UserData> | null = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    // Data saved by an earlier preview has no colours yet.
+    for (const category of saved?.[USER.id]?.categories ?? []) {
+      category.color ??= DEFAULT_CATEGORIES.find((c) => c.icon === category.icon)?.color ?? 'denim'
+    }
+    return saved
   } catch {
     return null
   }

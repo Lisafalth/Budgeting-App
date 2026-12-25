@@ -31,7 +31,7 @@ function SubscriptionRow({ item, month }: { item: Recurring; month?: Overview })
   return (
     <li className={`sub${item.active ? '' : ' paused'}`}>
       <button className="sub-main" onClick={() => open({ kind: 'recurring', item })}>
-        <CategoryIcon icon={category?.icon ?? 'dots'} />
+        <CategoryIcon category={category} />
         <span><b>{item.name}</b><small>{[item.payee, category?.name].filter(Boolean).join(', ')}</small></span>
         <span className="price"><strong>{formatKr(item.amount)}</strong><small>{EVERY[item.everyMonths]}</small></span>
       </button>
@@ -86,8 +86,8 @@ export function Subscriptions() {
           <section>
             <h2>Where it goes each month</h2>
             <ul className="ranking">{areas.map(({ category, items, cost }) => (
-              <li key={category.id}>
-                <CategoryIcon icon={category.icon} />
+              <li key={category.id} data-color={category.color}>
+                <CategoryIcon category={category} />
                 <span className="ranking-text"><b>{category.name}</b><strong>{formatRound(cost)}</strong></span>
                 <span className="bar" aria-hidden><i style={{ width: `${(cost / areas[0].cost) * 100}%` }} /></span>
                 <span className="ranking-foot"><small>{items.map((s) => s.name).join(', ')}</small></span>

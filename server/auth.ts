@@ -5,7 +5,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 
-const COOKIE = 'lisa_session'
+const COOKIE = 'budget_session'
 const SESSION_DAYS = 60
 const MAX_TRIES = 10
 const TRY_WINDOW_MS = 15 * 60_000

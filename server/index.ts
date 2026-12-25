@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createServerApp } from './app.ts'
 
-const databasePath = process.env.DATABASE_PATH ?? 'data/lisa.db'
+const databasePath = process.env.DATABASE_PATH ?? 'data/budget.db'
 const port = Number(process.env.PORT ?? 3000)
 mkdirSync(dirname(databasePath), { recursive: true })
 
@@ -18,4 +18,4 @@ const app = createServerApp({
 app.use('*', serveStatic({ root: './dist' }))
 app.get('*', serveStatic({ path: './dist/index.html' }))
 
-serve({ fetch: app.fetch, port }, () => console.log(`Lisa is running on http://localhost:${port}`))
+serve({ fetch: app.fetch, port }, () => console.log(`The budgeting app is running on http://localhost:${port}`))

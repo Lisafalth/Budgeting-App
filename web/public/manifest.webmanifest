@@ -1,6 +1,6 @@
 {
-  "name": "Lisa",
-  "short_name": "Lisa",
+  "name": "My budget",
+  "short_name": "My budget",
   "description": "A budget for your month",
   "start_url": "/",
   "display": "standalone",

@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react'
 import { shiftPeriod } from '../../shared/dates.ts'
-import type { Category, PeriodKey, Settings, Transaction, Recurring } from '../../shared/types.ts'
+import type { Category, CategoryColor, PeriodKey, Settings, Transaction, Recurring } from '../../shared/types.ts'
 import { periodDates, periodName } from './format.ts'
 
 export const ICONS: Record<string, LucideIcon> = {
@@ -13,9 +13,10 @@ export const ICONS: Record<string, LucideIcon> = {
   plane: Plane, shield: ShieldCheck, book: Book, paw: PawPrint, baby: Baby, dots: CircleEllipsis,
 }
 
-export function CategoryIcon({ icon }: { icon: string | null }) {
-  const Icon = icon === null ? Wallet : (ICONS[icon] ?? CircleEllipsis)
-  return <span className={`cat-icon${icon === null ? ' income' : ''}`}><Icon size={20} aria-hidden /></span>
+/** The category's icon on its own colour. Without a category it stands for income. */
+export function CategoryIcon({ category }: { category?: { icon: string; color?: CategoryColor } }) {
+  const Icon = category ? (ICONS[category.icon] ?? CircleEllipsis) : Wallet
+  return <span className={`cat-icon${category ? '' : ' income'}`} data-color={category?.color}><Icon size={20} aria-hidden /></span>
 }
 
 export type SheetState =

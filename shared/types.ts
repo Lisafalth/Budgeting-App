@@ -5,6 +5,10 @@ export type DateStr = string
 /** A budget month, YYYY-MM. See period.ts for how it maps to dates. */
 export type PeriodKey = string
 
+/** The soft colours a category can have. The app's own look decides the exact shades. */
+export const CATEGORY_COLORS = ['clay', 'sky', 'leaf', 'coral', 'blue', 'lavender', 'rose', 'apricot', 'teal', 'sage', 'denim', 'stone'] as const
+export type CategoryColor = (typeof CATEGORY_COLORS)[number]
+
 export type EntryType = 'expense' | 'income'
 
 export interface Settings {
@@ -17,6 +21,7 @@ export interface Category {
   id: string
   name: string
   icon: string
+  color: CategoryColor
   sort: number
   archived: boolean
 }

@@ -13,7 +13,7 @@ function RecurringList({ items }: { items: Recurring[] }) {
   return (
     <ul className="rows">{items.map((r) => (
       <li key={r.id}><button className={`row${r.active ? '' : ' paused'}`} onClick={() => open({ kind: 'recurring', item: r })}>
-        <CategoryIcon icon={categories.find((c) => c.id === r.categoryId)?.icon ?? null} />
+        <CategoryIcon category={categories.find((c) => c.id === r.categoryId)} />
         <span><b>{r.name}</b><small>{EVERY[r.everyMonths]}, {r.active ? `next ${shortDate(r.nextDate)}` : 'paused'}</small></span>
         <strong className={r.type}>{r.type === 'income' ? '+' : ''}{formatKr(r.amount)}</strong>
       </button></li>

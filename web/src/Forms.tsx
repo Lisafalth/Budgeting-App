@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { addDays, todayIn } from '../../shared/dates.ts'
 import { amountInput, formatKr, parseAmount } from '../../shared/money.ts'
-import type { Category, EntryType, Recurring, Transaction } from '../../shared/types.ts'
+import { CATEGORY_COLORS, type Category, type EntryType, type Recurring, type Transaction } from '../../shared/types.ts'
 import { useOverview, useSave } from './api.ts'
 import { shortDate } from './format.ts'
 import { CategoryIcon, ICONS, Segmented, Sheet, useApp } from './ui.tsx'
@@ -29,7 +29,7 @@ function CategoryPicker({ value, onChange }: { value: string | null; onChange: (
       {shown.map((c) => (
         <label key={c.id}>
           <input type="radio" name="category" checked={c.id === value} onChange={() => onChange(c.id)} />
-          <CategoryIcon icon={c.icon} /><span>{c.name}</span>
+          <CategoryIcon category={c} /><span>{c.name}</span>
         </label>
       ))}
     </fieldset>
@@ -204,12 +204,14 @@ export function RecurringSheet({ item, subscription: startAsSubscription = false
 }
 
 export function CategorySheet({ category, limit = 0, onClose }: { category?: Category; limit?: number; onClose: () => void }) {
-  const { toast, period, settings } = useApp()
+  const { toast, period, settings, categories } = useApp()
   const overview = useOverview(period)
   const save = useSave()
   const { send, problem, setProblem, busy } = useForm(onClose)
   const [name, setName] = useState(category?.name ?? '')
   const [icon, setIcon] = useState(category?.icon ?? 'dots')
+  const [color, setColor] = useState(() =>
+    category?.color ?? CATEGORY_COLORS.find((c) => !categories.some((x) => !x.archived && x.color === c)) ?? 'stone')
   const [amount, setAmount] = useState(limit ? amountInput(limit) : '')
   const summary = overview.data?.categories.find((c) => c.categoryId === category?.id)
   const committed = summary ? summary.spent + summary.upcoming : 0
@@ -221,8 +223,8 @@ export function CategorySheet({ category, limit = 0, onClose }: { category?: Cat
     if (!name.trim()) return setProblem('Give the category a name')
     try {
       let id = category?.id
-      if (!id) id = ((await save.mutateAsync({ method: 'POST', path: '/categories', body: { name, icon } })) as Category).id
-      else if (name !== category!.name || icon !== category!.icon) await save.mutateAsync({ method: 'PUT', path: `/categories/${id}`, body: { name, icon } })
+      if (!id) id = ((await save.mutateAsync({ method: 'POST', path: '/categories', body: { name, icon, color } })) as Category).id
+      else if (name !== category!.name || icon !== category!.icon || color !== category!.color) await save.mutateAsync({ method: 'PUT', path: `/categories/${id}`, body: { name, icon, color } })
       if (ore !== limit) await save.mutateAsync({ method: 'PUT', path: `/budgets/${id}`, body: { from: period, amount: ore } })
       onClose()
       toast(`${name.trim()} saved`)
@@ -241,9 +243,15 @@ export function CategorySheet({ category, limit = 0, onClose }: { category?: Cat
         </p>
         <label className="field"><span>Name</span><input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} /></label>
         <fieldset className="picker icons">
+          <legend>Colour</legend>
+          {CATEGORY_COLORS.map((c) => (
+            <label key={c} className="swatch" data-color={c}><input type="radio" name="color" aria-label={c} checked={color === c} onChange={() => setColor(c)} /><i /></label>
+          ))}
+        </fieldset>
+        <fieldset className="picker icons">
           <legend>Icon</legend>
           {Object.keys(ICONS).map((key) => (
-            <label key={key}><input type="radio" name="icon" aria-label={key} checked={icon === key} onChange={() => setIcon(key)} /><CategoryIcon icon={key} /></label>
+            <label key={key}><input type="radio" name="icon" aria-label={key} checked={icon === key} onChange={() => setIcon(key)} /><CategoryIcon category={{ icon: key, color }} /></label>
           ))}
         </fieldset>
         <Problem text={problem} />

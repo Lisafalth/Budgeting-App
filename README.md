@@ -1,6 +1,6 @@
-# Lisa
+# Budgeting app
 
-A budgeting app for the phone that also works on a computer. It shows what is left to spend until next payday, limits per category, recurring costs, and monthly statistics.
+For the phone, and works on a computer too. It shows what is left to spend until next payday, limits per category, recurring costs, and monthly statistics.
 
 ## Run it
 
@@ -28,7 +28,7 @@ All optional, given as environment variables.
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `INVITE_CODE` | none | Lets people who know the code create an account |
-| `DATABASE_PATH` | `data/lisa.db` | Where the budget is stored. Back this file up. |
+| `DATABASE_PATH` | `data/budget.db` | Where the budget is stored. Back this file up. |
 | `PORT` | `3000` | Port of the server |
 | `APP_TIME_ZONE` | `Europe/Stockholm` | Decides when a new day starts |
 
