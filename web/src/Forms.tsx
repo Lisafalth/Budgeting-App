@@ -94,7 +94,7 @@ export function EntrySheet({ entry, onClose }: { entry?: Transaction; onClose: (
     const body = { type, amount: ore, categoryId: type === 'income' ? null : categoryId }
     if (every) {
       const name = note.trim() || (type === 'income' ? 'Income' : categories.find((c) => c.id === categoryId)!.name)
-      return send({ method: 'POST', path: '/recurring', body: { ...body, name, everyMonths: every, nextDate: date, subscription: type === 'expense' && subscription } },
+      return send({ method: 'POST', path: '/recurring', body: { ...body, name, everyMonths: every, nextDate: date, subscription: type === 'expense' && subscription, earlyWhenClosed: type === 'income' } },
         () => toast(`${name} will repeat on its own`))
     }
     const full = { ...body, date, note }
@@ -103,9 +103,9 @@ export function EntrySheet({ entry, onClose }: { entry?: Transaction; onClose: (
   }
 
   function remove(old: Transaction) {
-    const { type, amount, date, categoryId, note } = old
+    const { type, amount, date, categoryId, note, recurringId, countsOn } = old
     send({ method: 'DELETE', path: `/transactions/${old.id}` }, () =>
-      toast('Deleted', () => undo.mutate({ method: 'POST', path: '/transactions', body: { type, amount, date, categoryId, note } })))
+      toast('Deleted', () => undo.mutate({ method: 'POST', path: '/transactions', body: { type, amount, date, categoryId, note, recurringId, countsOn } })))
   }
 
   return (
@@ -156,6 +156,7 @@ export function RecurringSheet({ item, subscription: startAsSubscription = false
   const [active, setActive] = useState(item?.active ?? true)
   const [subscription, setSubscription] = useState(item?.subscription ?? startAsSubscription)
   const [payee, setPayee] = useState(item?.payee ?? '')
+  const [early, setEarly] = useState(item?.earlyWhenClosed ?? true)
   const isSubscription = type === 'expense' && subscription
 
   function submit(event: FormEvent) {
@@ -165,7 +166,7 @@ export function RecurringSheet({ item, subscription: startAsSubscription = false
     if (!ore) return setProblem('Enter an amount, such as 129 or 129,50')
     if (type === 'expense' && !categoryId) return setProblem('Pick a category')
     if (!nextDate) return setProblem('Pick a date')
-    const body = { type, name, amount: ore, categoryId: type === 'income' ? null : categoryId, everyMonths: every, nextDate, active, subscription: isSubscription, payee, mightCancel: isSubscription && active && (item?.mightCancel ?? false) }
+    const body = { type, name, amount: ore, categoryId: type === 'income' ? null : categoryId, everyMonths: every, nextDate, active, subscription: isSubscription, payee, earlyWhenClosed: type === 'income' && early, mightCancel: isSubscription && active && (item?.mightCancel ?? false) }
     send(item ? { method: 'PUT', path: `/recurring/${item.id}`, body } : { method: 'POST', path: '/recurring', body }, () => toast(`${name.trim()} saved`))
   }
 
@@ -187,6 +188,9 @@ export function RecurringSheet({ item, subscription: startAsSubscription = false
         <label className="field"><span>{item ? 'Next payment' : 'First payment'}</span>
           <input type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
         </label>
+        {type === 'income' && (
+          <Switch label="Arrives early on days off" hint="If the date is a weekend or Swedish holiday, it is added on the working day before." checked={early} onChange={setEarly} />
+        )}
         {type === 'expense' && (
           <Switch label="This is a subscription" hint="Shows it on your Subscriptions page." checked={subscription} onChange={setSubscription} />
         )}
@@ -210,6 +214,7 @@ export function CategorySheet({ category, limit = 0, onClose }: { category?: Cat
   const { send, problem, setProblem, busy } = useForm(onClose)
   const [name, setName] = useState(category?.name ?? '')
   const [icon, setIcon] = useState(category?.icon ?? 'dots')
+  const [saving, setSaving] = useState(category?.saving ?? false)
   const [color, setColor] = useState(() =>
     category?.color ?? CATEGORY_COLORS.find((c) => !categories.some((x) => !x.archived && x.color === c)) ?? 'grey')
   const [amount, setAmount] = useState(limit ? amountInput(limit) : '')
@@ -223,8 +228,8 @@ export function CategorySheet({ category, limit = 0, onClose }: { category?: Cat
     if (!name.trim()) return setProblem('Give the category a name')
     try {
       let id = category?.id
-      if (!id) id = ((await save.mutateAsync({ method: 'POST', path: '/categories', body: { name, icon, color } })) as Category).id
-      else if (name !== category!.name || icon !== category!.icon || color !== category!.color) await save.mutateAsync({ method: 'PUT', path: `/categories/${id}`, body: { name, icon, color } })
+      if (!id) id = ((await save.mutateAsync({ method: 'POST', path: '/categories', body: { name, icon, color, saving } })) as Category).id
+      else if (name !== category!.name || icon !== category!.icon || color !== category!.color || saving !== category!.saving) await save.mutateAsync({ method: 'PUT', path: `/categories/${id}`, body: { name, icon, color, saving } })
       if (ore !== limit) await save.mutateAsync({ method: 'PUT', path: `/budgets/${id}`, body: { from: period, amount: ore } })
       onClose()
       toast(`${name.trim()} saved`)
@@ -242,6 +247,7 @@ export function CategorySheet({ category, limit = 0, onClose }: { category?: Cat
           The limit applies from {settings.monthStartDay === 1 ? 'the month you have open' : `the month starting ${shortDate(overview.data?.start ?? todayIn())}`} and onwards.
         </p>
         <label className="field"><span>Name</span><input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} /></label>
+        <Switch label="This is savings" hint="Counts as money saved, not spent." checked={saving} onChange={setSaving} />
         <fieldset className="picker icons">
           <legend>Colour</legend>
           {CATEGORY_COLORS.map((c) => (

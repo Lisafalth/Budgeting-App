@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { addMonths, isDate, periodOf, periodRange } from '../shared/dates.ts'
+import { easter, workingDayOnOrBefore } from '../shared/holidays.ts'
 import { formatKr, parseAmount } from '../shared/money.ts'
 
 describe('budget months', () => {
@@ -43,4 +44,14 @@ test('amounts are read the way people type them', () => {
   expect(parseAmount('19.9')).toBe(1990)
   expect(parseAmount(formatKr(1234550))).toBe(1234550)
   for (const bad of ['', '-5', 'abc', '1,2,3', '1,234']) expect(parseAmount(bad)).toBeNull()
+})
+
+test('Swedish bank holidays move a payday to the working day before', () => {
+  expect([2026, 2027, 2028, 2038].map(easter)).toEqual(['2026-04-05', '2027-03-28', '2028-04-16', '2038-04-25'])
+  expect(workingDayOnOrBefore('2027-01-25')).toBe('2027-01-25') // Monday
+  expect(workingDayOnOrBefore('2027-04-25')).toBe('2027-04-23') // Sunday
+  expect(workingDayOnOrBefore('2026-12-25')).toBe('2026-12-23') // Christmas
+  expect(workingDayOnOrBefore('2027-06-25')).toBe('2027-06-24') // Midsummer's Eve
+  expect(workingDayOnOrBefore('2027-03-29')).toBe('2027-03-25') // Easter Monday
+  expect(workingDayOnOrBefore('2027-05-06')).toBe('2027-05-05') // Ascension Day
 })

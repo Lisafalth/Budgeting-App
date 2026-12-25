@@ -26,30 +26,56 @@ function Frame({ title, lead, children }: { title: string; lead: string; childre
   return <main className="welcome"><header><b className="logo">My budget</b><h1>{title}</h1><p>{lead}</p></header>{children}</main>
 }
 
-export function SignIn() {
+const MODES = {
+  signin: { title: 'Welcome back', path: '/auth/login', button: 'Sign in' },
+  join: { title: 'Create your account', path: '/auth/signup', button: 'Create account' },
+  forgot: { title: 'Choose a new password', path: '/auth/reset', button: 'Save new password' },
+}
+
+export function SignIn({ onCode }: { onCode: (recoveryCode: string) => void }) {
   const [status, setStatus] = useState<{ firstUser: boolean; inviteNeeded: boolean } | null>(null)
-  const [joining, setJoining] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', password: '', invite: '' })
+  const [mode, setMode] = useState<keyof typeof MODES>('signin')
+  const [form, setForm] = useState({ name: '', email: '', password: '', invite: '', code: '' })
   useEffect(() => {
     request<{ firstUser: boolean; inviteNeeded: boolean }>('GET', '/auth/status')
-      .then((s) => { setStatus(s); setJoining(s.firstUser) })
+      .then((s) => { setStatus(s); if (s.firstUser) setMode('join') })
       .catch(() => setStatus({ firstUser: false, inviteNeeded: true }))
   }, [])
-  const { submit, problem, busy } = useSubmit(() => request('POST', joining ? '/auth/signup' : '/auth/login', form))
+  const { title, path, button } = MODES[mode]
+  const { submit, problem, busy } = useSubmit(async () => {
+    const { recoveryCode } = await request<{ recoveryCode?: string }>('POST', path, form)
+    if (recoveryCode) onCode(recoveryCode)
+  })
   if (!status) return null
   const field = (key: keyof typeof form, label: string, props: object) => (
     <label className="field"><span>{label}</span><input required value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} {...props} /></label>
   )
+  const link = (to: keyof typeof MODES, label: string) => <button type="button" className="text-button" onClick={() => setMode(to)}>{label}</button>
   return (
-    <Frame title={joining ? 'Create your account' : 'Welcome back'} lead="Know what you can spend, every day of the month.">
-      <form onSubmit={submit}>
-        {joining && field('name', 'Name', { autoComplete: 'given-name', maxLength: 40 })}
+    <Frame title={title} lead={mode === 'forgot' ? 'Use the recovery code you saved when you created your account.' : 'Know what you can spend, every day of the month.'}>
+      <form onSubmit={submit} key={mode}>
+        {mode === 'join' && field('name', 'Name', { autoComplete: 'given-name', maxLength: 40 })}
         {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
-        {field('password', 'Password', { type: 'password', autoComplete: joining ? 'new-password' : 'current-password', ...(joining && { minLength: 10, placeholder: 'At least 10 characters' }) })}
-        {joining && status.inviteNeeded && field('invite', 'Invite code', { autoComplete: 'off' })}
+        {mode === 'forgot' && field('code', 'Recovery code', { autoComplete: 'off', autoCapitalize: 'characters', placeholder: 'ABCDE-FGHJK-MNPQR-STVWX' })}
+        {field('password', mode === 'forgot' ? 'New password' : 'Password', { type: 'password', autoComplete: mode === 'signin' ? 'current-password' : 'new-password', ...(mode !== 'signin' && { minLength: 10, placeholder: 'At least 10 characters' }) })}
+        {mode === 'join' && status.inviteNeeded && field('invite', 'Invite code', { autoComplete: 'off' })}
         {problem && <p className="problem" role="alert">{problem}</p>}
-        <button className="button primary" disabled={busy}>{joining ? 'Create account' : 'Sign in'}</button>
-        <button type="button" className="text-button" onClick={() => setJoining(!joining)}>{joining ? 'I already have an account' : 'I have an invite code'}</button>
+        <button className="button primary" disabled={busy}>{button}</button>
+        {mode === 'signin' ? <>{link('forgot', 'I forgot my password')}{link('join', 'I have an invite code')}</> : link('signin', 'Back to sign in')}
+      </form>
+    </Frame>
+  )
+}
+
+export function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <Frame title="Save your recovery code" lead="It is the only way back in if you forget your password. You won't see it again.">
+      <form onSubmit={(e) => { e.preventDefault(); onDone() }}>
+        <p className="code">{code}</p>
+        <button type="button" className="button" onClick={() => navigator.clipboard.writeText(code).then(() => setCopied(true), () => {})}>{copied ? 'Copied' : 'Copy the code'}</button>
+        <p className="hint">Keep it in a password manager or on paper, not only on this phone.</p>
+        <button className="button primary">I have saved it</button>
       </form>
     </Frame>
   )

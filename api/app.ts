@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { addMonths, isDate, periodOf } from '../shared/dates.ts'
 import { DEFAULT_CATEGORIES } from '../shared/defaults.ts'
 import { MAX_AMOUNT } from '../shared/money.ts'
-import { CATEGORY_COLORS, type Category, type DateStr, type Me, type Recurring, type Transaction } from '../shared/types.ts'
+import { CATEGORY_COLORS, type BackupData, type Category, type DateStr, type Me, type Recurring, type Transaction } from '../shared/types.ts'
+import { backupInput, restoreBackup } from './backup.ts'
 import { getOverview, getStats, postDue, skipToFuture } from './budget.ts'
 import type { Store } from './store.ts'
 
@@ -39,11 +40,13 @@ const recurringInput = z.object({
   subscription: z.boolean().default(false),
   payee: z.string().trim().max(60).default(''),
   mightCancel: z.boolean().default(false),
+  earlyWhenClosed: z.boolean().default(false),
 })
 const categoryInput = z.object({
   name: z.string().trim().min(1, 'Give the category a name').max(30),
   icon: z.string().max(20),
   color: z.enum(CATEGORY_COLORS),
+  saving: z.boolean().default(false),
 })
 const startDay = z.number().int().min(1).max(28)
 const firstPayment = z.object({ amount, date }).nullable()
@@ -129,7 +132,7 @@ export function createApi({ store, today, currentUser }: ApiOptions) {
         store.saveRecurring(userId, {
           id: crypto.randomUUID(), type, name, amount: first.amount, categoryId,
           everyMonths: 1, day: Number(first.date.slice(8)), nextDate: first.date, active: true,
-          subscription: false, payee: '', mightCancel: false,
+          subscription: false, payee: '', mightCancel: false, earlyWhenClosed: type === 'income',
         })
       }
       if (input.salary) add('income', 'Salary', input.salary, null)
@@ -155,12 +158,18 @@ export function createApi({ store, today, currentUser }: ApiOptions) {
   })
 
   app.post('/transactions', async (c) => {
-    const input = transactionInput.parse(await c.req.json())
+    // An undone delete sends back what the entry had, so it stays tied to its recurring item.
+    const { recurringId, countsOn, ...input } = transactionInput.extend({
+      recurringId: id.nullable().default(null),
+      countsOn: date.nullable().default(null),
+    }).parse(await c.req.json())
+    const recurring = store.listRecurring(c.var.userId).find((r) => r.id === recurringId)
     const transaction: Transaction = {
       ...input,
+      countsOn,
       id: crypto.randomUUID(),
       categoryId: checkCategory(c.var.userId, input),
-      source: 'manual', recurringId: null, externalId: null,
+      source: recurring ? 'recurring' : 'manual', recurringId: recurring?.id ?? null, externalId: null,
       createdAt: new Date().toISOString(),
     }
     store.saveTransaction(c.var.userId, transaction)
@@ -171,7 +180,11 @@ export function createApi({ store, today, currentUser }: ApiOptions) {
     const existing = store.getTransaction(c.var.userId, c.req.param('id'))
     if (!existing) throw new UserError('That entry no longer exists', 404)
     const input = transactionInput.parse(await c.req.json())
-    const updated = { ...existing, ...input, categoryId: checkCategory(c.var.userId, input, existing.categoryId) }
+    const updated = {
+      ...existing, ...input,
+      categoryId: checkCategory(c.var.userId, input, existing.categoryId),
+      countsOn: input.date === existing.date ? existing.countsOn : null,
+    }
     store.saveTransaction(c.var.userId, updated)
     return c.json(updated)
   })
@@ -261,6 +274,26 @@ export function createApi({ store, today, currentUser }: ApiOptions) {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': 'attachment; filename="budget.csv"',
     })
+  })
+
+  app.get('/backup', (c) => {
+    const { userId } = c.var
+    return c.json<BackupData>({
+      app: 'my-budget', version: 1,
+      settings: store.getSettings(userId),
+      categories: store.listCategories(userId),
+      budgets: store.listBudgets(userId),
+      transactions: store.listTransactions(userId, {}),
+      recurring: store.listRecurring(userId),
+    }, 200, { 'Content-Disposition': `attachment; filename="my-budget-${today()}.json"` })
+  })
+
+  /** Replaces everything this person has with the contents of a downloaded backup. */
+  app.post('/restore', async (c) => {
+    const parsed = backupInput.safeParse(await c.req.json())
+    if (!parsed.success) throw new UserError('That file is not a backup from this app')
+    restoreBackup(store, c.var.userId, parsed.data)
+    return c.json({ ok: true })
   })
 
   return app

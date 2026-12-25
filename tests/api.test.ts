@@ -92,6 +92,65 @@ describe.each([['sqlite', sqliteStore], ['memory', () => new MemoryStore()]])('%
     expect((await ian<Recurring[]>('GET', '/recurring')).body).toEqual([{ ...plan, subscription: true, payee: 'Dentist', mightCancel: true }])
   })
 
+  test('an undone delete stays tied to its subscription', async () => {
+    const { ian, friend, category } = await start()
+    const { body: gym } = await ian<Recurring>('POST', '/recurring', { type: 'expense', name: 'Gym', amount: 39900, categoryId: category('Health'), everyMonths: 1, nextDate: '2027-01-02' })
+    const [posted] = (await ian<Transaction[]>('GET', '/transactions?search=gym')).body
+    await ian('DELETE', `/transactions/${posted.id}`)
+    const { type, amount, date, categoryId, note, recurringId, countsOn } = posted
+    const { body } = await ian<Transaction>('POST', '/transactions', { type, amount, date, categoryId, note, recurringId, countsOn })
+    expect(body).toMatchObject({ recurringId: gym.id, source: 'recurring' })
+    const theirs = await friend<Transaction>('POST', '/transactions', { type: 'income', amount: 1, date, categoryId: null, note: '', recurringId: gym.id })
+    expect(theirs.body).toMatchObject({ recurringId: null, source: 'manual' })
+  })
+
+  test('savings are kept apart from spending', async () => {
+    const { ian, category } = await start()
+    await ian('POST', '/transactions', { type: 'income', amount: 1000000, date: '2027-01-02', categoryId: null, note: '' })
+    await ian('POST', '/transactions', expense(category('Savings'), 300000, '2027-01-03'))
+    await ian('POST', '/transactions', expense(category('Groceries'), 50000, '2027-01-04'))
+    expect((await ian<Overview>('GET', '/overview/2027-01')).body).toMatchObject({ spent: 50000, saved: 300000, left: 650000 })
+    const { body } = await ian<Stats>('GET', '/stats/2027-01')
+    expect(body).toMatchObject({ spent: 50000, saved: 300000 })
+    expect(body.categories.map((c) => c.categoryId)).toEqual([category('Groceries')])
+    expect(body.cumulative.at(-1)).toBe(50000)
+  })
+
+  test('an early salary still belongs to the month it pays for', async () => {
+    const { ian, clock } = await start('2027-04-01')
+    await ian('PATCH', '/settings', { monthStartDay: 25 })
+    await ian('POST', '/recurring', { type: 'income', name: 'Salary', amount: 2700000, categoryId: null, everyMonths: 1, nextDate: '2027-04-25', earlyWhenClosed: true })
+    const month = async (key: string) => (await ian<Overview>('GET', `/overview/${key}`)).body
+    expect((await month('2027-05')).upcoming).toMatchObject([{ date: '2027-04-23' }])
+    clock.today = '2027-04-22'
+    expect((await month('2027-05')).incomeReceived).toBe(0)
+    clock.today = '2027-04-23'
+    expect(await month('2027-05')).toMatchObject({ incomeReceived: 2700000, incomeExpected: 0 })
+    expect((await month('2027-04')).incomeReceived).toBe(0)
+    const [salary] = (await ian<Transaction[]>('GET', '/transactions?search=salary')).body
+    expect(salary).toMatchObject({ date: '2027-04-23', countsOn: '2027-04-25' })
+  })
+
+  test('a backup restores everything, also into another account', async () => {
+    const { ian, friend, app, category } = await start()
+    await ian('POST', '/recurring', { type: 'expense', name: 'Gym', amount: 39900, categoryId: category('Health'), everyMonths: 1, nextDate: '2027-01-02', subscription: true })
+    await ian('PUT', `/budgets/${category('Health')}`, { from: '2027-01', amount: 50000 })
+    const before = (await ian<Overview>('GET', '/overview/2027-01')).body
+    const backup = await (await app.request('/api/backup', { headers: { 'x-user': 'ian' } })).json()
+    await ian('POST', '/transactions', expense(category('Fun'), 5000, '2027-01-05'))
+    expect((await ian('POST', '/restore', backup)).status).toBe(200)
+    const same = { spent: before.spent, budgetTotal: before.budgetTotal, left: before.left }
+    expect((await ian<Overview>('GET', '/overview/2027-01')).body).toMatchObject(same)
+    expect((await friend('POST', '/restore', backup)).status).toBe(200)
+    expect((await friend<Overview>('GET', '/overview/2027-01')).body).toMatchObject(same)
+    const [gym] = (await friend<Recurring[]>('GET', '/recurring')).body
+    expect((await friend<Overview>('GET', '/overview/2027-01')).body.transactions[0].recurringId).toBe(gym.id)
+    // A damaged file changes nothing.
+    const broken = { ...backup, transactions: [{ ...backup.transactions[0], categoryId: 'missing' }] }
+    expect((await ian('POST', '/restore', broken)).status).toBe(400)
+    expect((await ian<Overview>('GET', '/overview/2027-01')).body).toMatchObject(same)
+  })
+
   test('resuming a paused cost skips the paused months', async () => {
     const { ian, clock, category } = await start()
     const input = { type: 'expense', name: 'Gym', amount: 39900, categoryId: category('Health'), everyMonths: 1, nextDate: '2027-01-20' }

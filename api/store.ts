@@ -1,6 +1,7 @@
 import type { Budget, Category, DateStr, Recurring, Settings, Transaction } from '../shared/types.ts'
 
 export interface TransactionFilter {
+  /** Limits on the budget date: countsOn where set, otherwise the date itself. */
   from?: DateStr
   to?: DateStr
   /** Matches the note or the category name. */
@@ -31,6 +32,9 @@ export interface Store {
   listRecurring(userId: string): Recurring[]
   saveRecurring(userId: string, recurring: Recurring): void
   deleteRecurring(userId: string, id: string): void
+
+  /** Removes everything this person has saved, before a backup is restored. */
+  clear(userId: string): void
 
   /** Runs several writes so that either all of them happen or none do. */
   atomic<T>(work: () => T): T

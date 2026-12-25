@@ -5,10 +5,8 @@ import { DEFAULT_CATEGORIES } from '../../shared/defaults.ts'
 import type { Category, Recurring, Transaction } from '../../shared/types.ts'
 import { setTransport } from './api.ts'
 
-const KEY = 'budget-preview-v3'
+const KEY = 'budget-preview-v4'
 const USER = { id: 'preview', name: 'Preview' }
-
-export const PREVIEW = import.meta.env.MODE === 'preview'
 
 function sampleData(today: string): UserData {
   const categories: Category[] = DEFAULT_CATEGORIES.map((c, sort) => ({ id: c.icon, ...c, sort, archived: false }))
@@ -20,7 +18,7 @@ function sampleData(today: string): UserData {
     if (date > today) return
     transactions.push({
       id: `sample-${++count}`, type: 'expense', amount: Math.round(kr * 100), date, categoryId, note,
-      source: 'manual', recurringId: null, externalId: null, createdAt: `${date}T12:00:00.000Z`,
+      countsOn: null, source: 'manual', recurringId: null, externalId: null, createdAt: `${date}T12:00:00.000Z`,
     })
   }
 
@@ -41,12 +39,12 @@ function sampleData(today: string): UserData {
   }
 
   // Six months of recurring items, posted by the app itself on first load.
-  const base = { everyMonths: 1 as const, active: true, subscription: false, payee: '', mightCancel: false }
+  const base = { everyMonths: 1 as const, active: true, subscription: false, payee: '', mightCancel: false, earlyWhenClosed: false }
   const from = (day: number) => addMonths(`${firstMonth}-01`, 0, day)
   const recurring: Recurring[] = ([
-    ['Salary', 26800, null, 25, { type: 'income' }],
+    ['Salary', 26800, null, 25, { type: 'income', earlyWhenClosed: true }],
     ['Rent', 8900, 'home', 1, {}],
-    ['Savings transfer', 3000, 'piggy', 26, {}],
+    ['Savings transfer', 3000, 'piggy', 24, {}],
     ['Electricity', 420, 'zap', 27, {}],
     ['Broadband', 349, 'zap', 5, { subscription: true, payee: 'Internet provider' }],
     ['Phone plan', 249, 'zap', 28, { subscription: true, payee: 'Phone company' }],

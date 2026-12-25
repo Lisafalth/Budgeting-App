@@ -13,6 +13,7 @@
   --good: light-dark(#187a48, #7bd9a4);
   --chart: light-dark(#f0657d, #f78597);
   --before: light-dark(#b4acb9, #716a78);
+  --icon-strength: 62%;
   --shadow: 0 1px 2px rgb(60 30 50 / 0.04), 0 8px 24px rgb(60 30 50 / 0.06);
   /* Pink and what sits on it stay the same in both themes. */
   --pink: #f8a3ad;
@@ -92,8 +93,10 @@ nav a svg { width: 22px; height: 22px; }
 .hero i { display: block; }
 .hero i.spent { background: #f5708a; }
 .hero i.planned { background: var(--hatch), color-mix(in srgb, #3f80f2 20%, var(--bg)); color: #3f80f2; }
+.hero i.saved { background: #9470ee; }
 .hero i.left { background: #36b572; }
 .hero dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; margin-top: 12px; }
+.hero dl.four { grid-template-columns: 1fr 1fr; justify-content: stretch; }
 .hero dt { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--soft); }
 .hero dt i { width: 10px; height: 10px; border-radius: 50%; }
 .hero dd { font-weight: 700; font-size: 17px; }
@@ -121,7 +124,7 @@ nav a svg { width: 22px; height: 22px; }
 .warning { display: flex; gap: 8px; align-items: center; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--over) 9%, var(--bg)); color: var(--over); font-size: 15px; font-weight: 600; text-decoration: none; }
 .warning svg { flex: none; }
 
-.cat-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--c, var(--chart)) 18%, var(--bg)); color: color-mix(in srgb, var(--c, var(--chart)) 82%, var(--ink)); flex: none; }
+.cat-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--c, var(--chart)) 18%, var(--bg)); color: color-mix(in srgb, var(--c, var(--chart)) var(--icon-strength), var(--ink)); flex: none; }
 .cat-icon.income { --c: #36b572; }
 .meters { display: grid; }
 .meter-row { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; row-gap: 5px; align-items: center; padding: 12px 0; width: 100%; }
@@ -235,6 +238,7 @@ input:not([type='radio'], [type='checkbox']), select { width: 100%; min-height: 
 .button.primary { background: var(--pink); color: var(--on-pink); flex: 1; }
 .button.danger { color: var(--over); }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.code { padding: 16px; border-radius: 14px; background: var(--panel); font-size: 20px; font-weight: 700; letter-spacing: 0.04em; text-align: center; overflow-wrap: anywhere; user-select: all; }
 .problem { color: var(--over); font-weight: 600; }
 
 dialog { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 100%; max-height: 94dvh; border-radius: 28px 28px 0 0; background: var(--bg); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; animation: rise 0.22s ease-out; }
@@ -282,6 +286,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
   .home > *, .budget > *, .stats > *, .subscriptions > * { grid-column: 1 / -1; }
   .areas { grid-column: 1; }
   .aside { grid-column: 2; }
+  .hero dl.four { grid-template-columns: repeat(4, auto); justify-content: space-between; }
   .spending { grid-template-columns: 200px minmax(0, 1fr); gap: 24px; }
   .donut .middle strong { font-size: 25px; }
   .with-icons .middle strong { font-size: 36px; }

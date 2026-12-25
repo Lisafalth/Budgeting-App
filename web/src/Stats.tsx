@@ -112,7 +112,7 @@ export function Stats() {
   const largest = Math.max(...data.categories.map((c) => c.spent), 1)
   const before = periodMonth(shiftPeriod(data.period, -1))
   const point = period === currentPeriod ? `at this point in ${before}` : `in ${before}`
-  const saved = overview.data ? overview.data.incomeReceived - overview.data.spent : 0
+  const kept = overview.data ? overview.data.incomeReceived - overview.data.spent - overview.data.saved : 0
   return (
     <div className="stats">
       <h1>Statistics</h1>
@@ -122,7 +122,8 @@ export function Stats() {
           <Donut icons thickness={12} slices={slices} label={`Spent in ${periodMonth(data.period)}`} selected={selected} onSelect={setSelected} />
           <p className="hero-note">
             {data.hasPrevious && (Math.abs(diff) < 100 ? `The same as ${point}.` : `${formatRound(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${point}.`)}
-            {saved > 0 && period < currentPeriod && ` You kept ${formatRound(saved)} of your income.`}
+            {data.saved > 0 && ` You also put ${formatRound(data.saved)} into savings.`}
+            {kept > 0 && period < currentPeriod && ` ${formatRound(kept)} of your income was left over.`}
           </p>
         </section>
         <section className="areas">

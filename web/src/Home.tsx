@@ -13,11 +13,12 @@ function Hero({ data }: { data: Overview }) {
   const income = data.incomeReceived + data.incomeExpected
   const over = data.left < 0
   // When more is committed than earned, the bar shows how the commitments split instead.
-  const whole = Math.max(income, data.spent + data.upcomingBills, 1)
+  const whole = Math.max(income, data.spent + data.saved + data.upcomingBills, 1)
   const past = data.daysLeft === 0
   const parts = [
     { key: 'spent', label: 'Spent', value: data.spent },
-    { key: 'planned', label: 'Bills to come', value: data.upcomingBills },
+    ...(data.saved > 0 ? [{ key: 'saved', label: 'Saved', value: data.saved }] : []),
+    { key: 'planned', label: 'Still to come', value: data.upcomingBills },
     { key: 'left', label: 'Left', value: Math.max(0, data.left) },
   ]
   return (
@@ -33,7 +34,7 @@ function Hero({ data }: { data: Overview }) {
       <div className="split" aria-hidden>
         {parts.filter((p) => p.value > 0).map((p) => <i key={p.key} className={p.key} style={{ width: `${(p.value / whole) * 100}%` }} />)}
       </div>
-      <dl>
+      <dl className={parts.length > 3 ? 'four' : ''}>
         {parts.map((p) => <div key={p.key}><dt><i className={p.key} />{p.label}</dt><dd>{formatRound(p.value)}</dd></div>)}
       </dl>
     </section>
@@ -84,7 +85,7 @@ function Spending({ data }: { data: Overview }) {
   const { categories, period } = useApp()
   const [selected, setSelected] = useState<string | null>(null)
   const slices = data.categories
-    .filter((c) => c.spent > 0)
+    .filter((c) => c.spent > 0 && !categories.find((x) => x.id === c.categoryId)!.saving)
     .sort((a, b) => b.spent - a.spent)
     .map((c) => ({ category: categories.find((x) => x.id === c.categoryId)!, amount: c.spent }))
   const over = data.categories.filter((c) => c.budget > 0 && c.spent + c.upcoming > c.budget)

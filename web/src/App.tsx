@@ -9,11 +9,10 @@ import { CategorySheet, EntrySheet, RecurringSheet } from './Forms.tsx'
 import { longDate } from './format.ts'
 import { Home } from './Home.tsx'
 import { Preferences } from './Preferences.tsx'
-import { PREVIEW } from './preview.ts'
 import { Stats } from './Stats.tsx'
 import { Subscriptions } from './Subscriptions.tsx'
 import { AppProvider, LoadProblem, type AppState, type SheetState } from './ui.tsx'
-import { Onboarding, SignIn } from './Welcome.tsx'
+import { Onboarding, RecoveryCode, SignIn } from './Welcome.tsx'
 
 const PAGES = {
   home: { label: 'Home', icon: House, page: Home },
@@ -41,6 +40,12 @@ function usePage(): PageKey {
 function Shell({ me }: { me: Me }) {
   const page = usePage()
   const [period, setPeriod] = useState(me.currentPeriod)
+  // When a new budget month starts while the app is open, follow along unless another month is being viewed.
+  const [current, setCurrent] = useState(me.currentPeriod)
+  if (current !== me.currentPeriod) {
+    setCurrent(me.currentPeriod)
+    if (period === current) setPeriod(me.currentPeriod)
+  }
   const [sheet, setSheet] = useState<SheetState | null>(null)
   const [message, setMessage] = useState<{ text: string; undo?: () => void } | null>(null)
   useEffect(() => {
@@ -63,7 +68,7 @@ function Shell({ me }: { me: Me }) {
   return (
     <AppProvider value={app}>
       <div className="shell">
-        <header className="top"><span>{longDate(todayIn())}</span>{PREVIEW && <span className="tag">Sample data</span>}
+        <header className="top"><span>{longDate(todayIn())}</span>{import.meta.env.MODE === 'preview' && <span className="tag">Sample data</span>}
           <a className="icon-button" href="#preferences" aria-label="Preferences"><Gear aria-hidden /></a>
         </header>
         <nav aria-label="Main">
@@ -86,8 +91,11 @@ function Shell({ me }: { me: Me }) {
 }
 
 export function App() {
+  // Kept here so the code stays on screen even when the account loads behind it.
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null)
   const { data: me, error, refetch } = useMe()
-  if (error instanceof ApiError && error.status === 401) return <SignIn />
+  if (recoveryCode) return <RecoveryCode code={recoveryCode} onDone={() => { setRecoveryCode(null); refetch() }} />
+  if (error instanceof ApiError && error.status === 401) return <SignIn onCode={setRecoveryCode} />
   if (error && !me) return <LoadProblem error={error} retry={refetch} />
   if (!me) return null
   return me.settings.onboarded ? <Shell me={me} /> : <Onboarding />

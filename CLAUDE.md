@@ -11,6 +11,9 @@ Personal budgeting app. Used mostly on a phone, by one person now and maybe frie
 - `api/` must run in a browser too, because the preview does that. Keep Node-only code in `server/`.
 - The two stores (`api/memory-store.ts`, `server/sqlite-store.ts`) must behave the same. `tests/api.test.ts` runs against both.
 - Things a person can cancel are recurring items with `subscription: true`. Rent and savings transfers are not.
+- A budget month is decided by `countsOn ?? date`, because a salary can arrive before the day it is due.
+- Categories with `saving: true` count as saved, never as spent.
+- A new field on stored data must also go into `api/backup.ts`, or restoring a backup loses it. Older backup files must still restore.
 - Change the database only by adding a new entry to `MIGRATIONS`.
 - Server code runs directly in Node, so imports need `.ts` endings and only erasable TypeScript syntax works.
 

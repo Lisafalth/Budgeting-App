@@ -64,7 +64,7 @@ export class MemoryStore implements Store {
     const matching = categories.filter((c) => needle && c.name.toLowerCase().includes(needle)).map((c) => c.id)
     return structuredClone(
       transactions
-        .filter((t) => (!from || t.date >= from) && (!to || t.date <= to))
+        .filter((t) => (!from || (t.countsOn ?? t.date) >= from) && (!to || (t.countsOn ?? t.date) <= to))
         .filter((t) => !needle || t.note.toLowerCase().includes(needle) || (t.categoryId !== null && matching.includes(t.categoryId)))
         .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
         .slice(0, limit),
@@ -91,6 +91,10 @@ export class MemoryStore implements Store {
     const user = this.user(userId)
     user.recurring = user.recurring.filter((r) => r.id !== id)
     for (const t of user.transactions) if (t.recurringId === id) t.recurringId = null
+  }
+
+  clear(userId: string) {
+    this.users[userId] = emptyUser()
   }
 
   atomic<T>(work: () => T): T {

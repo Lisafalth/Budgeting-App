@@ -77,6 +77,17 @@ const MIGRATIONS = [
     WHEN 'bus' THEN 'violet' WHEN 'tv' THEN 'indigo' WHEN 'heart' THEN 'coral' WHEN 'bag' THEN 'orange'
     WHEN 'ticket' THEN 'teal' WHEN 'piggy' THEN 'mint' WHEN 'dots' THEN 'grey' ELSE 'brown' END;
   `,
+  `
+  ALTER TABLE users ADD COLUMN recovery TEXT;
+  ALTER TABLE categories ADD COLUMN saving INTEGER NOT NULL DEFAULT 0;
+  UPDATE categories SET saving = 1 WHERE icon = 'piggy';
+  UPDATE categories SET name = 'Apps & streaming' WHERE name = 'Subscriptions' AND icon = 'tv';
+  ALTER TABLE recurring ADD COLUMN early_when_closed INTEGER NOT NULL DEFAULT 0;
+  UPDATE recurring SET early_when_closed = 1 WHERE type = 'income';
+  ALTER TABLE transactions ADD COLUMN counts_on TEXT;
+  DROP INDEX transactions_user_date;
+  CREATE INDEX transactions_user_date ON transactions(user_id, coalesce(counts_on, date));
+  `,
 ]
 
 export function openDatabase(path: string): Database.Database {
@@ -95,14 +106,14 @@ export function openDatabase(path: string): Database.Database {
 
 type Row = Record<string, any>
 
-const toCategory = (r: Row): Category => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, sort: r.sort, archived: !!r.archived })
+const toCategory = (r: Row): Category => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, saving: !!r.saving, sort: r.sort, archived: !!r.archived })
 const toRecurring = (r: Row): Recurring => ({
   id: r.id, type: r.type, name: r.name, amount: r.amount, categoryId: r.category_id,
   everyMonths: r.every_months, day: r.day, nextDate: r.next_date, active: !!r.active,
-  subscription: !!r.subscription, payee: r.payee, mightCancel: !!r.might_cancel,
+  subscription: !!r.subscription, payee: r.payee, mightCancel: !!r.might_cancel, earlyWhenClosed: !!r.early_when_closed,
 })
 const toTransaction = (r: Row): Transaction => ({
-  id: r.id, type: r.type, amount: r.amount, date: r.date, categoryId: r.category_id, note: r.note,
+  id: r.id, type: r.type, amount: r.amount, date: r.date, countsOn: r.counts_on, categoryId: r.category_id, note: r.note,
   source: r.source, recurringId: r.recurring_id, externalId: r.external_id, createdAt: r.created_at,
 })
 
@@ -126,9 +137,9 @@ export class SqliteStore implements Store {
   }
   saveCategory(userId: string, c: Category) {
     this.db.prepare(`
-      INSERT INTO categories (id, user_id, name, icon, color, sort, archived) VALUES (@id, @userId, @name, @icon, @color, @sort, @archived)
-      ON CONFLICT(id) DO UPDATE SET name = @name, icon = @icon, color = @color, sort = @sort, archived = @archived WHERE user_id = @userId
-    `).run({ ...c, userId, archived: Number(c.archived) })
+      INSERT INTO categories (id, user_id, name, icon, color, saving, sort, archived) VALUES (@id, @userId, @name, @icon, @color, @saving, @sort, @archived)
+      ON CONFLICT(id) DO UPDATE SET name = @name, icon = @icon, color = @color, saving = @saving, sort = @sort, archived = @archived WHERE user_id = @userId
+    `).run({ ...c, userId, saving: Number(c.saving), archived: Number(c.archived) })
   }
 
   listBudgets(userId: string): Budget[] {
@@ -149,7 +160,7 @@ export class SqliteStore implements Store {
     const like = search ? `%${search.replace(/[\\%_]/g, '\\$&')}%` : null
     return (this.db.prepare(`
       SELECT t.* FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
-      WHERE t.user_id = @userId AND t.date >= @from AND t.date <= @to
+      WHERE t.user_id = @userId AND coalesce(t.counts_on, t.date) >= @from AND coalesce(t.counts_on, t.date) <= @to
         AND (@like IS NULL OR t.note LIKE @like ESCAPE '\\' OR c.name LIKE @like ESCAPE '\\')
       ORDER BY t.date DESC, t.created_at DESC, t.id DESC LIMIT @limit
     `).all({ userId, from: from ?? '', to: to ?? '9999', like, limit: limit ?? -1 }) as Row[]).map(toTransaction)
@@ -160,9 +171,9 @@ export class SqliteStore implements Store {
   }
   saveTransaction(userId: string, t: Transaction) {
     this.db.prepare(`
-      INSERT INTO transactions (id, user_id, type, amount, date, category_id, note, source, recurring_id, external_id, created_at)
-      VALUES (@id, @userId, @type, @amount, @date, @categoryId, @note, @source, @recurringId, @externalId, @createdAt)
-      ON CONFLICT(id) DO UPDATE SET type = @type, amount = @amount, date = @date, category_id = @categoryId, note = @note
+      INSERT INTO transactions (id, user_id, type, amount, date, counts_on, category_id, note, source, recurring_id, external_id, created_at)
+      VALUES (@id, @userId, @type, @amount, @date, @countsOn, @categoryId, @note, @source, @recurringId, @externalId, @createdAt)
+      ON CONFLICT(id) DO UPDATE SET type = @type, amount = @amount, date = @date, counts_on = @countsOn, category_id = @categoryId, note = @note
       WHERE user_id = @userId
     `).run({ ...t, userId })
   }
@@ -175,16 +186,27 @@ export class SqliteStore implements Store {
   }
   saveRecurring(userId: string, r: Recurring) {
     this.db.prepare(`
-      INSERT INTO recurring (id, user_id, type, name, amount, category_id, every_months, day, next_date, active, subscription, payee, might_cancel)
-      VALUES (@id, @userId, @type, @name, @amount, @categoryId, @everyMonths, @day, @nextDate, @active, @subscription, @payee, @mightCancel)
+      INSERT INTO recurring (id, user_id, type, name, amount, category_id, every_months, day, next_date, active, subscription, payee, might_cancel, early_when_closed)
+      VALUES (@id, @userId, @type, @name, @amount, @categoryId, @everyMonths, @day, @nextDate, @active, @subscription, @payee, @mightCancel, @earlyWhenClosed)
       ON CONFLICT(id) DO UPDATE SET type = @type, name = @name, amount = @amount, category_id = @categoryId,
         every_months = @everyMonths, day = @day, next_date = @nextDate, active = @active,
-        subscription = @subscription, payee = @payee, might_cancel = @mightCancel
+        subscription = @subscription, payee = @payee, might_cancel = @mightCancel,
+        early_when_closed = @earlyWhenClosed
       WHERE user_id = @userId
-    `).run({ ...r, userId, active: Number(r.active), subscription: Number(r.subscription), mightCancel: Number(r.mightCancel) })
+    `).run({
+      ...r, userId, active: Number(r.active), subscription: Number(r.subscription), mightCancel: Number(r.mightCancel),
+      earlyWhenClosed: Number(r.earlyWhenClosed),
+    })
   }
   deleteRecurring(userId: string, id: string) {
     this.db.prepare('DELETE FROM recurring WHERE id = ? AND user_id = ?').run(id, userId)
+  }
+
+  clear(userId: string) {
+    this.db.prepare('DELETE FROM transactions WHERE user_id = ?').run(userId)
+    this.db.prepare('DELETE FROM recurring WHERE user_id = ?').run(userId)
+    this.db.prepare('DELETE FROM categories WHERE user_id = ?').run(userId)
+    this.saveSettings(userId, DEFAULT_SETTINGS)
   }
 
   atomic<T>(work: () => T): T {

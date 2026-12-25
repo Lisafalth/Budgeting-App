@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. To use it from a phone on the same wifi, open the "Network" address that the command prints. The first person to open it creates the account. After that, sign-up is closed unless `INVITE_CODE` is set.
+Open http://localhost:5173. To use it from a phone on the same wifi, open the "Network" address that the command prints. On your own computer, the first person to open it creates the account. After that, sign-up needs `INVITE_CODE`.
 
 | Command | What it does |
 | --- | --- |
@@ -19,6 +19,7 @@ Open http://localhost:5173. To use it from a phone on the same wifi, open the "N
 | `npm test` | Runs the automatic tests |
 | `npm run typecheck` | Checks the code for type mistakes |
 | `npm run build`, then `npm start` | Builds and runs the finished version on port 3000 |
+| `npm run reset-password -- you@example.com` | Sets a temporary password, if both the password and the recovery code are lost |
 | `npm run build:preview` | Builds a single page with sample data that needs no server |
 
 ## Settings
@@ -27,10 +28,24 @@ All optional, given as environment variables.
 
 | Name | Default | Purpose |
 | --- | --- | --- |
-| `INVITE_CODE` | none | Lets people who know the code create an account |
-| `DATABASE_PATH` | `data/budget.db` | Where the budget is stored. Back this file up. |
+| `INVITE_CODE` | none | The code people need to create an account. On the internet, nobody can sign up without it, you included |
+| `DATABASE_PATH` | `data/budget.db` | Where the budget is stored |
 | `PORT` | `3000` | Port of the server |
 | `APP_TIME_ZONE` | `Europe/Stockholm` | Decides when a new day starts |
+
+## Put it online with Railway
+
+The settings are in `railway.json`. In Railway:
+
+1. Create a project from this GitHub repository.
+2. Add a volume to the service, with the mount path `/data`. The app refuses to start without one, because every update would erase the budget.
+3. Under Variables, add `INVITE_CODE` with a secret word or phrase of your own.
+4. Under Settings, choose the Amsterdam region and generate a domain.
+5. Open the domain, create your account with the invite code, and save the recovery code.
+
+## Backups
+
+The server saves a copy of the whole database once a day in `backups/`, next to the database, and keeps 14. To go back to one, stop the server and put that file in place of `budget.db`. Those copies are on the same disk, so also download a backup from Preferences now and then. That file can be restored from Preferences, into any account.
 
 In production, the app must be served over https, because the sign-in cookie is only sent on secure connections.
 

@@ -1,12 +1,15 @@
 import { expect, test } from 'vitest'
 import { createServerApp } from '../server/app.ts'
+import { setPassword } from '../server/auth.ts'
+import { openDatabase } from '../server/sqlite-store.ts'
 
-function setup(inviteCode?: string) {
-  const app = createServerApp({ databasePath: ':memory:', inviteCode, secureCookies: true, timeZone: 'Europe/Stockholm' })
-  const post = (path: string, body: unknown, cookie = '') =>
-    app.request(`/api/auth${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(body) })
+function setup(inviteCode?: string, openFirstSignup = true) {
+  const db = openDatabase(':memory:')
+  const app = createServerApp({ db, inviteCode, openFirstSignup, clientIpHeader: 'x-real-ip', secureCookies: true, timeZone: 'Europe/Stockholm' })
+  const post = (path: string, body: unknown, cookie = '', ip = '1.1.1.1') =>
+    app.request(`/api/auth${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie, 'x-real-ip': ip }, body: JSON.stringify(body) })
   const me = (cookie: string) => app.request('/api/me', { headers: { cookie } })
-  return { app, post, me }
+  return { app, db, post, me }
 }
 const person = (email: string, invite = '') => ({ name: 'Test', email, password: 'correct horse battery', invite })
 const cookieOf = (response: Response) => response.headers.get('set-cookie')!.split(';')[0]
@@ -41,12 +44,19 @@ test('two people signing up at once cannot both become the first account', async
   expect(results.map((r) => r.status).sort()).toEqual([201, 403])
 })
 
-test('password guessing is slowed down', async () => {
+test('a server on the internet lets nobody in without an invite code', async () => {
+  const { post } = setup(undefined, false)
+  expect((await post('/signup', person('a@example.com'))).status).toBe(403)
+})
+
+test('password guessing is slowed down for the guesser only', async () => {
   const { post } = setup()
   await post('/signup', person('a@example.com'))
   const guess = () => post('/login', { email: 'a@example.com', password: 'wrong' })
   for (let i = 0; i < 10; i++) expect((await guess()).status).toBe(401)
   expect((await guess()).status).toBe(429)
+  const owner = await post('/login', { email: 'a@example.com', password: 'correct horse battery' }, '', '2.2.2.2')
+  expect(owner.status).toBe(200)
 })
 
 test('requests that other websites could forge are refused', async () => {
@@ -54,4 +64,40 @@ test('requests that other websites could forge are refused', async () => {
   const cookie = cookieOf(await post('/signup', person('a@example.com')))
   const forged = await app.request('/api/transactions', { method: 'POST', headers: { 'Content-Type': 'text/plain', cookie }, body: '{}' })
   expect(forged.status).toBe(415)
+})
+
+test('a recovery code sets a new password once and signs out other devices', async () => {
+  const { post, me } = setup()
+  const signup = await post('/signup', person('a@example.com'))
+  const { recoveryCode } = await signup.json() as { recoveryCode: string }
+  expect(recoveryCode).toMatch(/^([A-Z2-9]{5}-){3}[A-Z2-9]{5}$/)
+  const reset = (code: string) => post('/reset', { email: 'a@example.com', code, password: 'a brand new password' })
+  expect((await reset('AAAAA-AAAAA-AAAAA-AAAAA')).status).toBe(401)
+  const done = await reset(recoveryCode.toLowerCase().replaceAll('-', ' '))
+  expect(done.status).toBe(200)
+  expect((await me(cookieOf(signup))).status).toBe(401)
+  expect((await me(cookieOf(done))).status).toBe(200)
+  expect((await reset(recoveryCode)).status).toBe(401)
+  expect((await post('/login', { email: 'a@example.com', password: 'correct horse battery' })).status).toBe(401)
+  expect((await post('/login', { email: 'a@example.com', password: 'a brand new password' })).status).toBe(200)
+})
+
+test('changing the password or recovery code needs the current password', async () => {
+  const { post, me } = setup()
+  const cookie = cookieOf(await post('/signup', person('a@example.com')))
+  expect((await post('/password', { current: 'wrong', password: 'a brand new password' }, cookie)).status).toBe(400)
+  expect((await post('/recovery-code', { current: 'wrong' }, cookie)).status).toBe(400)
+  expect((await post('/recovery-code', { current: 'correct horse battery' })).status).toBe(401)
+  const changed = await post('/password', { current: 'correct horse battery', password: 'a brand new password' }, cookie)
+  expect(changed.status).toBe(200)
+  expect((await me(cookie)).status).toBe(401)
+  expect((await me(cookieOf(changed))).status).toBe(200)
+})
+
+test('the owner of the server can set a password', async () => {
+  const { db, post } = setup()
+  await post('/signup', person('a@example.com'))
+  expect(await setPassword(db, 'nobody@example.com', 'temporary pass')).toBe(false)
+  expect(await setPassword(db, 'A@example.com', 'temporary pass')).toBe(true)
+  expect((await post('/login', { email: 'a@example.com', password: 'temporary pass' })).status).toBe(200)
 })

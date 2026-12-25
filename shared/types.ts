@@ -22,6 +22,8 @@ export interface Category {
   name: string
   icon: string
   color: CategoryColor
+  /** Money put here is set aside, so it is counted as saved and never as spent. */
+  saving: boolean
   sort: number
   archived: boolean
 }
@@ -41,6 +43,12 @@ export interface Transaction {
   /** Always set for expenses, always null for income. */
   categoryId: string | null
   note: string
+  /**
+   * The date that decides the budget month, when it differs from the day the
+   * money moved: a salary due on Saturday the 25th arrives on the 24th but
+   * still belongs to the month that starts on the 25th.
+   */
+  countsOn: DateStr | null
   /** "import" is reserved for a future bank connection or file import. */
   source: 'manual' | 'recurring' | 'import'
   recurringId: string | null
@@ -65,6 +73,8 @@ export interface Recurring {
   subscription: boolean
   /** Who gets the money, when the name alone does not say. */
   payee: string
+  /** Move the payment to the last working day before, when it falls on a weekend or holiday. */
+  earlyWhenClosed: boolean
   /** Marked by the user as something they might cancel. */
   mightCancel: boolean
 }
@@ -93,7 +103,10 @@ export interface Overview {
   today: DateStr
   incomeReceived: Ore
   incomeExpected: Ore
+  /** Expenses, without what was put into savings. */
   spent: Ore
+  saved: Ore
+  /** Bills and savings transfers that have not happened yet. */
   upcomingBills: Ore
   left: Ore
   daysLeft: number
@@ -111,6 +124,7 @@ export interface Stats {
   cumulative: Ore[]
   previousCumulative: Ore[]
   spent: Ore
+  saved: Ore
   /** Previous month's spending up to the same day, so part-months compare fairly. */
   previousSpentSamePoint: Ore
   hasPrevious: boolean
@@ -123,4 +137,15 @@ export interface Me {
   settings: Settings
   categories: Category[]
   currentPeriod: PeriodKey
+}
+
+/** Everything one person has in the app. This is what a downloaded backup contains. */
+export interface BackupData {
+  app: 'my-budget'
+  version: 1
+  settings: Settings
+  categories: Category[]
+  budgets: Budget[]
+  transactions: Transaction[]
+  recurring: Recurring[]
 }
