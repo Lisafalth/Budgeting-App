@@ -1,0 +1,88 @@
+import { ChartNoAxesColumn, House, List, Plus, Settings as Gear, WalletCards } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import type { Me } from '../../shared/types.ts'
+import { Activity } from './Activity.tsx'
+import { ApiError, useMe } from './api.ts'
+import { Budget } from './Budget.tsx'
+import { CategorySheet, EntrySheet, RecurringSheet } from './Forms.tsx'
+import { Home } from './Home.tsx'
+import { Preferences } from './Preferences.tsx'
+import { PREVIEW } from './preview.ts'
+import { Stats } from './Stats.tsx'
+import { AppProvider, LoadProblem, type AppState, type SheetState } from './ui.tsx'
+import { Onboarding, SignIn } from './Welcome.tsx'
+
+const PAGES = {
+  home: { label: 'Home', icon: House, page: Home },
+  activity: { label: 'Activity', icon: List, page: Activity },
+  budget: { label: 'Budget', icon: WalletCards, page: Budget },
+  stats: { label: 'Statistics', icon: ChartNoAxesColumn, page: Stats },
+  preferences: { label: 'Preferences', icon: Gear, page: Preferences },
+}
+type PageKey = keyof typeof PAGES
+const TABS: PageKey[] = ['home', 'activity', 'budget', 'stats']
+
+function usePage(): PageKey {
+  const read = () => (location.hash.slice(1) in PAGES ? (location.hash.slice(1) as PageKey) : 'home')
+  const [page, setPage] = useState(read)
+  useEffect(() => {
+    const change = () => { setPage(read()); window.scrollTo(0, 0) }
+    addEventListener('hashchange', change)
+    return () => removeEventListener('hashchange', change)
+  }, [])
+  return page
+}
+
+function Shell({ me }: { me: Me }) {
+  const page = usePage()
+  const [period, setPeriod] = useState(me.currentPeriod)
+  const [sheet, setSheet] = useState<SheetState | null>(null)
+  const [message, setMessage] = useState<{ text: string; undo?: () => void } | null>(null)
+  useEffect(() => {
+    if (!message) return
+    const timer = setTimeout(() => setMessage(null), message.undo ? 7000 : 3000)
+    return () => clearTimeout(timer)
+  }, [message])
+
+  const app = useMemo<AppState>(() => ({
+    settings: me.settings, categories: me.categories, currentPeriod: me.currentPeriod, period, setPeriod,
+    open: setSheet, toast: (text, undo) => setMessage({ text, undo }),
+  }), [me, period])
+  const { page: Page } = PAGES[page]
+  const close = () => setSheet(null)
+  const link = (key: PageKey) => {
+    const { label, icon: Icon } = PAGES[key]
+    return <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}><Icon aria-hidden /><span>{label}</span></a>
+  }
+  return (
+    <AppProvider value={app}>
+      <div className="shell">
+        <header className="top"><b className="logo">Lisa</b>{PREVIEW && <span>Preview with sample data</span>}
+          <a className="icon-button" href="#preferences" aria-label="Preferences"><Gear aria-hidden /></a>
+        </header>
+        <nav aria-label="Main">
+          <b className="logo">Lisa</b>
+          {TABS.slice(0, 2).map(link)}
+          <button className="add" onClick={() => setSheet({ kind: 'entry' })}><Plus aria-hidden /><span>Add</span></button>
+          {TABS.slice(2).map(link)}
+          <div className="wide-only">{link('preferences')}</div>
+        </nav>
+        <main><Page /></main>
+      </div>
+      {sheet?.kind === 'entry' && <EntrySheet entry={sheet.entry} onClose={close} />}
+      {sheet?.kind === 'recurring' && <RecurringSheet item={sheet.item} onClose={close} />}
+      {sheet?.kind === 'category' && <CategorySheet category={sheet.category} limit={sheet.limit} onClose={close} />}
+      <div className="toast" role="status">
+        {message && <div>{message.text}{message.undo && <button onClick={() => { message.undo!(); setMessage(null) }}>Undo</button>}</div>}
+      </div>
+    </AppProvider>
+  )
+}
+
+export function App() {
+  const { data: me, error, refetch } = useMe()
+  if (error instanceof ApiError && error.status === 401) return <SignIn />
+  if (error && !me) return <LoadProblem error={error} retry={refetch} />
+  if (!me) return null
+  return me.settings.onboarded ? <Shell me={me} /> : <Onboarding />
+}

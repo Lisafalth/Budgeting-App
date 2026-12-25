@@ -1,0 +1,115 @@
+/** All money is stored as whole öre (1 kr = 100 öre) so sums are always exact. */
+export type Ore = number
+/** A calendar date, YYYY-MM-DD. */
+export type DateStr = string
+/** A budget month, YYYY-MM. See period.ts for how it maps to dates. */
+export type PeriodKey = string
+
+export type EntryType = 'expense' | 'income'
+
+export interface Settings {
+  /** Day of the month a new budget month starts (1-28), usually payday. */
+  monthStartDay: number
+  onboarded: boolean
+}
+
+export interface Category {
+  id: string
+  name: string
+  icon: string
+  sort: number
+  archived: boolean
+}
+
+/** A monthly limit that applies from a given budget month until a newer one replaces it. */
+export interface Budget {
+  categoryId: string
+  from: PeriodKey
+  amount: Ore
+}
+
+export interface Transaction {
+  id: string
+  type: EntryType
+  amount: Ore
+  date: DateStr
+  /** Always set for expenses, always null for income. */
+  categoryId: string | null
+  note: string
+  /** "import" is reserved for a future bank connection or file import. */
+  source: 'manual' | 'recurring' | 'import'
+  recurringId: string | null
+  /** The bank's own id for imported rows, so the same row is never added twice. */
+  externalId: string | null
+  createdAt: string
+}
+
+export interface Recurring {
+  id: string
+  type: EntryType
+  name: string
+  amount: Ore
+  categoryId: string | null
+  everyMonths: 1 | 3 | 12
+  /** Preferred day of the month (1-31); shorter months use their last day. */
+  day: number
+  /** The next date that has not been posted as a transaction yet. */
+  nextDate: DateStr
+  active: boolean
+}
+
+export interface Upcoming {
+  recurringId: string
+  type: EntryType
+  name: string
+  amount: Ore
+  categoryId: string | null
+  date: DateStr
+}
+
+export interface CategorySummary {
+  categoryId: string
+  budget: Ore
+  spent: Ore
+  upcoming: Ore
+}
+
+export interface Overview {
+  period: PeriodKey
+  start: DateStr
+  /** Last day of the budget month, inclusive. */
+  end: DateStr
+  today: DateStr
+  incomeReceived: Ore
+  incomeExpected: Ore
+  spent: Ore
+  upcomingBills: Ore
+  left: Ore
+  daysLeft: number
+  perDay: Ore
+  budgetTotal: Ore
+  categories: CategorySummary[]
+  upcoming: Upcoming[]
+  transactions: Transaction[]
+}
+
+export interface Stats {
+  period: PeriodKey
+  days: DateStr[]
+  /** Running total per day. Days after today are left out. */
+  cumulative: Ore[]
+  previousCumulative: Ore[]
+  spent: Ore
+  /** Previous month's spending up to the same day, so part-months compare fairly. */
+  previousSpentSamePoint: Ore
+  hasPrevious: boolean
+  categories: { categoryId: string; spent: Ore; previousSamePoint: Ore }[]
+  months: { period: PeriodKey; spent: Ore; income: Ore }[]
+}
+
+export interface Me {
+  name: string
+  settings: Settings
+  categories: Category[]
+  currentPeriod: PeriodKey
+}
