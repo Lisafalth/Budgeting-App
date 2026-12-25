@@ -46,6 +46,14 @@ function DeleteButton({ label, onConfirm, disabled }: { label: string; onConfirm
   )
 }
 
+function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="switch"><input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>{label}<small>{hint}</small></span>
+    </label>
+  )
+}
+
 function useForm(onClose: () => void) {
   const save = useSave()
   const [problem, setProblem] = useState('')
@@ -75,6 +83,7 @@ export function EntrySheet({ entry, onClose }: { entry?: Transaction; onClose: (
   const [date, setDate] = useState(entry?.date ?? today)
   const [note, setNote] = useState(entry?.note ?? '')
   const [every, setEvery] = useState<0 | 1 | 3 | 12>(0)
+  const [subscription, setSubscription] = useState(true)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -85,7 +94,7 @@ export function EntrySheet({ entry, onClose }: { entry?: Transaction; onClose: (
     const body = { type, amount: ore, categoryId: type === 'income' ? null : categoryId }
     if (every) {
       const name = note.trim() || (type === 'income' ? 'Income' : categories.find((c) => c.id === categoryId)!.name)
-      return send({ method: 'POST', path: '/recurring', body: { ...body, name, everyMonths: every, nextDate: date } },
+      return send({ method: 'POST', path: '/recurring', body: { ...body, name, everyMonths: every, nextDate: date, subscription: type === 'expense' && subscription } },
         () => toast(`${name} will repeat on its own`))
     }
     const full = { ...body, date, note }
@@ -122,6 +131,9 @@ export function EntrySheet({ entry, onClose }: { entry?: Transaction; onClose: (
             <Segmented label="Repeats" options={[{ value: 0 as const, label: 'Never' }, ...EVERY]} value={every} onChange={setEvery} />
           </div>
         )}
+        {every > 0 && type === 'expense' && (
+          <Switch label="This is a subscription" hint="Shows it on your Subscriptions page. Turn off for things like rent." checked={subscription} onChange={setSubscription} />
+        )}
         <Problem text={problem} />
         <footer>
           {entry && <DeleteButton label="Delete" disabled={busy} onConfirm={() => remove(entry)} />}
@@ -132,7 +144,7 @@ export function EntrySheet({ entry, onClose }: { entry?: Transaction; onClose: (
   )
 }
 
-export function RecurringSheet({ item, onClose }: { item?: Recurring; onClose: () => void }) {
+export function RecurringSheet({ item, subscription: startAsSubscription = false, onClose }: { item?: Recurring; subscription?: boolean; onClose: () => void }) {
   const { toast } = useApp()
   const { send, problem, setProblem, busy } = useForm(onClose)
   const [type, setType] = useState<EntryType>(item?.type ?? 'expense')
@@ -142,6 +154,9 @@ export function RecurringSheet({ item, onClose }: { item?: Recurring; onClose: (
   const [every, setEvery] = useState<1 | 3 | 12>(item?.everyMonths ?? 1)
   const [nextDate, setNextDate] = useState(item?.nextDate ?? todayIn())
   const [active, setActive] = useState(item?.active ?? true)
+  const [subscription, setSubscription] = useState(item?.subscription ?? startAsSubscription)
+  const [payee, setPayee] = useState(item?.payee ?? '')
+  const isSubscription = type === 'expense' && subscription
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -150,27 +165,33 @@ export function RecurringSheet({ item, onClose }: { item?: Recurring; onClose: (
     if (!ore) return setProblem('Enter an amount, such as 129 or 129,50')
     if (type === 'expense' && !categoryId) return setProblem('Pick a category')
     if (!nextDate) return setProblem('Pick a date')
-    const body = { type, name, amount: ore, categoryId: type === 'income' ? null : categoryId, everyMonths: every, nextDate, active }
+    const body = { type, name, amount: ore, categoryId: type === 'income' ? null : categoryId, everyMonths: every, nextDate, active, subscription: isSubscription, payee, mightCancel: isSubscription && active && (item?.mightCancel ?? false) }
     send(item ? { method: 'PUT', path: `/recurring/${item.id}`, body } : { method: 'POST', path: '/recurring', body }, () => toast(`${name.trim()} saved`))
   }
 
   return (
-    <Sheet title={item ? 'Edit recurring' : 'New recurring'} onClose={onClose}>
+    <Sheet title={isSubscription ? (item ? 'Edit subscription' : 'New subscription') : item ? 'Edit recurring' : 'New recurring'} onClose={onClose}>
       <form onSubmit={submit}>
         <Segmented label="Type" options={TYPES} value={type} onChange={setType} />
         <label className="field"><span>Name</span>
-          <input value={name} maxLength={60} placeholder={type === 'income' ? 'Salary' : 'Rent, phone plan'} autoFocus={!item} onChange={(e) => setName(e.target.value)} />
+          <input value={name} maxLength={60} placeholder={type === 'income' ? 'Salary' : isSubscription ? 'Phone plan, Snapchat+' : 'Rent, savings'} autoFocus={!item} onChange={(e) => setName(e.target.value)} />
         </label>
         <AmountField value={amount} onChange={setAmount} />
+        {isSubscription && (
+          <label className="field"><span>Paid to (optional)</span>
+            <input value={payee} maxLength={60} placeholder="The company that charges you" onChange={(e) => setPayee(e.target.value)} />
+          </label>
+        )}
         {type === 'expense' && <CategoryPicker value={categoryId} onChange={setCategoryId} />}
         <div className="field"><span>How often</span><Segmented label="How often" options={EVERY} value={every} onChange={setEvery} /></div>
         <label className="field"><span>{item ? 'Next payment' : 'First payment'}</span>
           <input type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} />
         </label>
+        {type === 'expense' && (
+          <Switch label="This is a subscription" hint="Shows it on your Subscriptions page." checked={subscription} onChange={setSubscription} />
+        )}
         {item && (
-          <label className="switch"><input type="checkbox" role="switch" checked={active} onChange={(e) => setActive(e.target.checked)} />
-            <span>Active<small>Turn off to pause it. Paused months are skipped.</small></span>
-          </label>
+          <Switch label="Active" hint={isSubscription ? "Turn off once you've cancelled it. Past payments are kept." : 'Turn off to pause it. Paused months are skipped.'} checked={active} onChange={setActive} />
         )}
         <Problem text={problem} />
         <footer>

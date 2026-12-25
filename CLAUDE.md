@@ -10,8 +10,13 @@ Personal budgeting app. Used mostly on a phone, by one person now and maybe frie
 - Every `Store` method takes the user's id. Check that any id from a request belongs to that user.
 - `api/` must run in a browser too, because the preview does that. Keep Node-only code in `server/`.
 - The two stores (`api/memory-store.ts`, `server/sqlite-store.ts`) must behave the same. `tests/api.test.ts` runs against both.
+- Things a person can cancel are recurring items with `subscription: true`. Rent and savings transfers are not.
 - Change the database only by adding a new entry to `MIGRATIONS`.
 - Server code runs directly in Node, so imports need `.ts` endings and only erasable TypeScript syntax works.
+
+## Look
+
+Leaf green, pink and white, with caladium leaves. Anton only for page titles and headline figures; everything else in Schibsted Grotesk. No yellow.
 
 ## Before saying it is done
 

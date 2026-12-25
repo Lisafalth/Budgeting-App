@@ -1,4 +1,5 @@
 import '@fontsource-variable/schibsted-grotesk'
+import '@fontsource/anton/latin-400.css'
 import './styles.css'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'

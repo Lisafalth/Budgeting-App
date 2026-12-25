@@ -56,6 +56,12 @@ export interface Recurring {
   /** The next date that has not been posted as a transaction yet. */
   nextDate: DateStr
   active: boolean
+  /** Something you signed up for and could cancel, unlike rent or a savings transfer. */
+  subscription: boolean
+  /** Who gets the money, when the name alone does not say. */
+  payee: string
+  /** Marked by the user as something they might cancel. */
+  mightCancel: boolean
 }
 
 export interface Upcoming {

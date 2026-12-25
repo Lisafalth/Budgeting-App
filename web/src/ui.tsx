@@ -20,7 +20,7 @@ export function CategoryIcon({ icon }: { icon: string | null }) {
 
 export type SheetState =
   | { kind: 'entry'; entry?: Transaction }
-  | { kind: 'recurring'; item?: Recurring }
+  | { kind: 'recurring'; item?: Recurring; subscription?: boolean }
   | { kind: 'category'; category?: Category; limit?: number }
 
 /** Everything the screens share: who is using the app, which month is open, and how to open a form. */

@@ -63,6 +63,13 @@ const MIGRATIONS = [
   );
   CREATE INDEX transactions_user_date ON transactions(user_id, date);
   `,
+  `
+  ALTER TABLE recurring ADD COLUMN subscription INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE recurring ADD COLUMN payee TEXT NOT NULL DEFAULT '';
+  ALTER TABLE recurring ADD COLUMN might_cancel INTEGER NOT NULL DEFAULT 0;
+  UPDATE recurring SET subscription = 1
+    WHERE type = 'expense' AND category_id IN (SELECT id FROM categories WHERE icon = 'tv');
+  `,
 ]
 
 export function openDatabase(path: string): Database.Database {
@@ -85,6 +92,7 @@ const toCategory = (r: Row): Category => ({ id: r.id, name: r.name, icon: r.icon
 const toRecurring = (r: Row): Recurring => ({
   id: r.id, type: r.type, name: r.name, amount: r.amount, categoryId: r.category_id,
   everyMonths: r.every_months, day: r.day, nextDate: r.next_date, active: !!r.active,
+  subscription: !!r.subscription, payee: r.payee, mightCancel: !!r.might_cancel,
 })
 const toTransaction = (r: Row): Transaction => ({
   id: r.id, type: r.type, amount: r.amount, date: r.date, categoryId: r.category_id, note: r.note,
@@ -160,12 +168,13 @@ export class SqliteStore implements Store {
   }
   saveRecurring(userId: string, r: Recurring) {
     this.db.prepare(`
-      INSERT INTO recurring (id, user_id, type, name, amount, category_id, every_months, day, next_date, active)
-      VALUES (@id, @userId, @type, @name, @amount, @categoryId, @everyMonths, @day, @nextDate, @active)
+      INSERT INTO recurring (id, user_id, type, name, amount, category_id, every_months, day, next_date, active, subscription, payee, might_cancel)
+      VALUES (@id, @userId, @type, @name, @amount, @categoryId, @everyMonths, @day, @nextDate, @active, @subscription, @payee, @mightCancel)
       ON CONFLICT(id) DO UPDATE SET type = @type, name = @name, amount = @amount, category_id = @categoryId,
-        every_months = @everyMonths, day = @day, next_date = @nextDate, active = @active
+        every_months = @everyMonths, day = @day, next_date = @nextDate, active = @active,
+        subscription = @subscription, payee = @payee, might_cancel = @mightCancel
       WHERE user_id = @userId
-    `).run({ ...r, userId, active: Number(r.active) })
+    `).run({ ...r, userId, active: Number(r.active), subscription: Number(r.subscription), mightCancel: Number(r.mightCancel) })
   }
   deleteRecurring(userId: string, id: string) {
     this.db.prepare('DELETE FROM recurring WHERE id = ? AND user_id = ?').run(id, userId)

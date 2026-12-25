@@ -51,7 +51,7 @@ export function Budget() {
         <h2>Recurring <button className="text-button" onClick={() => open({ kind: 'recurring' })}><Plus size={18} aria-hidden />Recurring</button></h2>
         {recurring.error ? <LoadProblem error={recurring.error} retry={recurring.refetch} />
           : recurring.data?.length === 0 ? <Empty title="No recurring items yet">Add salary, rent and subscriptions once. They post themselves on the right day.</Empty>
-          : <><p className="hint">Your recurring costs come to {formatRound(perMonth)} a month.</p><RecurringList items={recurring.data ?? []} /></>}
+          : <><p className="hint">Your recurring costs come to {formatRound(perMonth)} a month. <a href="#subscriptions">See subscriptions</a></p><RecurringList items={recurring.data ?? []} /></>}
       </section>
     </div>
   )

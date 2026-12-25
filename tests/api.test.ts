@@ -84,6 +84,14 @@ describe.each([['sqlite', sqliteStore], ['memory', () => new MemoryStore()]])('%
     expect(body[0].recurringId).toBeNull()
   })
 
+  test('a subscription remembers where it goes and whether it might be cancelled', async () => {
+    const { ian, category } = await start()
+    const input = { type: 'expense', name: 'Dental care', amount: 10500, categoryId: category('Health'), everyMonths: 1, nextDate: '2027-01-20', subscription: true, payee: 'Dentist' }
+    const { body: plan } = await ian<Recurring>('POST', '/recurring', input)
+    await ian('PUT', `/recurring/${plan.id}`, { ...plan, mightCancel: true })
+    expect((await ian<Recurring[]>('GET', '/recurring')).body).toEqual([{ ...plan, subscription: true, payee: 'Dentist', mightCancel: true }])
+  })
+
   test('resuming a paused cost skips the paused months', async () => {
     const { ian, clock, category } = await start()
     const input = { type: 'expense', name: 'Gym', amount: 39900, categoryId: category('Health'), everyMonths: 1, nextDate: '2027-01-20' }

@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, House, List, Plus, Settings as Gear, WalletCards } from 'lucide-react'
+import { ChartNoAxesColumn, House, List, Repeat, Plus, Settings as Gear, WalletCards } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Me } from '../../shared/types.ts'
 import { Activity } from './Activity.tsx'
@@ -9,18 +9,21 @@ import { Home } from './Home.tsx'
 import { Preferences } from './Preferences.tsx'
 import { PREVIEW } from './preview.ts'
 import { Stats } from './Stats.tsx'
+import { Subscriptions } from './Subscriptions.tsx'
 import { AppProvider, LoadProblem, type AppState, type SheetState } from './ui.tsx'
 import { Onboarding, SignIn } from './Welcome.tsx'
 
 const PAGES = {
   home: { label: 'Home', icon: House, page: Home },
+  subscriptions: { label: 'Subscriptions', short: 'Subs', icon: Repeat, page: Subscriptions },
   activity: { label: 'Activity', icon: List, page: Activity },
   budget: { label: 'Budget', icon: WalletCards, page: Budget },
   stats: { label: 'Statistics', icon: ChartNoAxesColumn, page: Stats },
   preferences: { label: 'Preferences', icon: Gear, page: Preferences },
 }
 type PageKey = keyof typeof PAGES
-const TABS: PageKey[] = ['home', 'activity', 'budget', 'stats']
+/** Phones have room for four tabs. Activity is one tap away on Home, and in the side menu on computers. */
+const TABS: PageKey[] = ['home', 'subscriptions', 'budget', 'stats']
 
 function usePage(): PageKey {
   const read = () => (location.hash.slice(1) in PAGES ? (location.hash.slice(1) as PageKey) : 'home')
@@ -52,11 +55,12 @@ function Shell({ me }: { me: Me }) {
   const close = () => setSheet(null)
   const link = (key: PageKey) => {
     const { label, icon: Icon } = PAGES[key]
-    return <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}><Icon aria-hidden /><span>{label}</span></a>
+    const short = key === 'subscriptions' ? PAGES[key].short : undefined
+    return <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}><Icon aria-hidden /><span className={short && 'long'}>{label}</span>{short && <span className="short" aria-hidden>{short}</span>}</a>
   }
   return (
     <AppProvider value={app}>
-      <div className="shell">
+      <div className="shell" data-page={page}>
         <header className="top"><b className="logo">Lisa</b>{PREVIEW && <span>Preview with sample data</span>}
           <a className="icon-button" href="#preferences" aria-label="Preferences"><Gear aria-hidden /></a>
         </header>
@@ -65,12 +69,13 @@ function Shell({ me }: { me: Me }) {
           {TABS.slice(0, 2).map(link)}
           <button className="add" onClick={() => setSheet({ kind: 'entry' })}><Plus aria-hidden /><span>Add</span></button>
           {TABS.slice(2).map(link)}
-          <div className="wide-only">{link('preferences')}</div>
+          <div className="wide-only">{link('activity')}</div>
+          <div className="wide-only last">{link('preferences')}</div>
         </nav>
         <main><Page /></main>
       </div>
       {sheet?.kind === 'entry' && <EntrySheet entry={sheet.entry} onClose={close} />}
-      {sheet?.kind === 'recurring' && <RecurringSheet item={sheet.item} onClose={close} />}
+      {sheet?.kind === 'recurring' && <RecurringSheet item={sheet.item} subscription={sheet.subscription} onClose={close} />}
       {sheet?.kind === 'category' && <CategorySheet category={sheet.category} limit={sheet.limit} onClose={close} />}
       <div className="toast" role="status">
         {message && <div>{message.text}{message.undo && <button onClick={() => { message.undo!(); setMessage(null) }}>Undo</button>}</div>}

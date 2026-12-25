@@ -1,7 +1,10 @@
+import { ChevronRight } from 'lucide-react'
 import { formatKr, formatRound } from '../../shared/money.ts'
 import type { Category, Overview, Transaction } from '../../shared/types.ts'
 import { useOverview } from './api.ts'
 import { dayName, shortDate } from './format.ts'
+import { Leaves } from './Leaves.tsx'
+import { useSubscriptions } from './Subscriptions.tsx'
 import { CategoryIcon, Empty, LoadProblem, PeriodPicker, useApp } from './ui.tsx'
 
 function Hero({ data }: { data: Overview }) {
@@ -18,6 +21,7 @@ function Hero({ data }: { data: Overview }) {
   ]
   return (
     <section className="hero" aria-label="This month">
+      <Leaves />
       <p>{income === 0 ? 'No income yet. Costs this month' : over ? 'Over your income by' : past ? 'Left over' : 'Left to spend'}</p>
       <strong className="figure">{formatRound(Math.abs(data.left))}</strong>
       <p className="hero-note">
@@ -73,6 +77,18 @@ export function EntryRow({ entry, showDate }: { entry: Transaction; showDate?: b
   )
 }
 
+function SubscriptionsCard() {
+  const { active, perMonth } = useSubscriptions()
+  return (
+    <a className="subs-card" href="#subscriptions">
+      <span><b>{active.length === 0 ? 'Subscriptions' : `${active.length} ${active.length === 1 ? 'subscription' : 'subscriptions'}`}</b>
+        <small>{active.length === 0 ? 'Add the ones you pay for' : 'See where they go'}</small></span>
+      {active.length > 0 && <strong>{formatRound(perMonth)}<small> a month</small></strong>}
+      <ChevronRight aria-hidden />
+    </a>
+  )
+}
+
 export function Home() {
   const { period, categories, open } = useApp()
   const { data, error, refetch } = useOverview(period)
@@ -95,6 +111,7 @@ export function Home() {
             })}</div>}
       </section>
       <div className="aside">
+        <SubscriptionsCard />
         {data.upcoming.length > 0 && (
           <section>
             <h2>Coming up</h2>

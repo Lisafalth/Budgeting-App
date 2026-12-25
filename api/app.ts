@@ -36,6 +36,9 @@ const recurringInput = z.object({
   everyMonths: z.union([z.literal(1), z.literal(3), z.literal(12)]),
   nextDate: date,
   active: z.boolean().default(true),
+  subscription: z.boolean().default(false),
+  payee: z.string().trim().max(60).default(''),
+  mightCancel: z.boolean().default(false),
 })
 const categoryInput = z.object({
   name: z.string().trim().min(1, 'Give the category a name').max(30),
@@ -125,6 +128,7 @@ export function createApi({ store, today, currentUser }: ApiOptions) {
         store.saveRecurring(userId, {
           id: crypto.randomUUID(), type, name, amount: first.amount, categoryId,
           everyMonths: 1, day: Number(first.date.slice(8)), nextDate: first.date, active: true,
+          subscription: false, payee: '', mightCancel: false,
         })
       }
       if (input.salary) add('income', 'Salary', input.salary, null)

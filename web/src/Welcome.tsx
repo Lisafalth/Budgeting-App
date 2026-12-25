@@ -3,6 +3,7 @@ import { addMonths, todayIn } from '../../shared/dates.ts'
 import { parseAmount } from '../../shared/money.ts'
 import { queryClient, request } from './api.ts'
 import { AmountField } from './Forms.tsx'
+import { Leaves } from './Leaves.tsx'
 
 function useSubmit(send: () => Promise<unknown>) {
   const [problem, setProblem] = useState('')
@@ -23,7 +24,7 @@ function useSubmit(send: () => Promise<unknown>) {
 }
 
 function Frame({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
-  return <main className="welcome"><header><b className="logo">Lisa</b><h1>{title}</h1><p>{lead}</p></header>{children}</main>
+  return <main className="welcome"><header><Leaves /><b className="logo">Lisa</b><h1>{title}</h1><p>{lead}</p></header>{children}</main>
 }
 
 export function SignIn() {
