@@ -1,9 +1,10 @@
-import { ChartNoAxesColumn, House, List, Repeat, Plus, Settings as Gear, WalletCards } from 'lucide-react'
+import { ChartNoAxesColumn, House, Landmark, List, Repeat, Plus, Settings as Gear, WalletCards } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { todayIn } from '../../shared/dates.ts'
 import type { Me } from '../../shared/types.ts'
 import { Activity } from './Activity.tsx'
 import { ApiError, useMe } from './api.ts'
+import { BankKeeper, BankReview } from './Bank.tsx'
 import { Budget } from './Budget.tsx'
 import { CategorySheet, EntrySheet, RecurringSheet } from './Forms.tsx'
 import { longDate } from './format.ts'
@@ -20,6 +21,7 @@ const PAGES = {
   activity: { label: 'Activity', icon: List, page: Activity },
   budget: { label: 'Budget', icon: WalletCards, page: Budget },
   stats: { label: 'Statistics', icon: ChartNoAxesColumn, page: Stats },
+  bank: { label: 'From your bank', icon: Landmark, page: BankReview },
   preferences: { label: 'Preferences', icon: Gear, page: Preferences },
 }
 type PageKey = keyof typeof PAGES
@@ -80,6 +82,7 @@ function Shell({ me }: { me: Me }) {
         </nav>
         <main><Page /></main>
       </div>
+      <BankKeeper />
       {sheet?.kind === 'entry' && <EntrySheet entry={sheet.entry} onClose={close} />}
       {sheet?.kind === 'recurring' && <RecurringSheet item={sheet.item} subscription={sheet.subscription} onClose={close} />}
       {sheet?.kind === 'category' && <CategorySheet category={sheet.category} limit={sheet.limit} onClose={close} />}

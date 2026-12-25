@@ -46,7 +46,7 @@ function DeleteButton({ label, onConfirm, disabled }: { label: string; onConfirm
   )
 }
 
-function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
+export function Switch({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="switch"><input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}<small>{hint}</small></span>

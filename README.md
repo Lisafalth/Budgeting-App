@@ -43,6 +43,20 @@ The settings are in `railway.json`. In Railway:
 4. Under Settings, choose the Amsterdam region and generate a domain.
 5. Open the domain, create your account with the invite code, and save the recovery code.
 
+## Connect a bank
+
+The app can fetch payments through [Enable Banking](https://enablebanking.com). It reads accounts and payments, and never moves money. Their free restricted mode covers only bank accounts that you link in their control panel yourself.
+
+1. Sign in at enablebanking.com, open API applications, and add a **production** application. Let the browser create the private key, which downloads a `.pem` file. Keep that file private.
+2. As the redirect URL, enter your app's address followed by `/bank`. For privacy and terms, enter the address followed by `/privacy.html` and `/terms.html`.
+3. Choose "Activate by linking accounts" and link your own accounts.
+4. On the server, set `ENABLE_BANKING_APP_ID` to the application ID and `ENABLE_BANKING_KEY` to the whole contents of the `.pem` file.
+5. In the app, open Preferences and choose Connect bank.
+
+Payments are fetched when the app is opened, at most every six hours, because banks allow only about four fetches a day. They wait in a review list and count once they are accepted. The approval lasts up to 180 days.
+
+On Railway the app knows its own address. Elsewhere, set `APP_URL`.
+
 ## Backups
 
 The server saves a copy of the whole database once a day in `backups/`, next to the database, and keeps 14. To go back to one, stop the server and delete `budget.db-wal` and `budget.db-shm` if they are there, and put the copy in place of `budget.db`. Those copies are on the same disk, so also download a backup from Preferences now and then. That file can be restored from Preferences, into any account.

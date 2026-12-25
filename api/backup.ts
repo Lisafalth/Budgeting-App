@@ -32,6 +32,10 @@ export const backupInput = z.object({
     nextDate: date, active: z.boolean(), subscription: z.boolean(), payee: z.string().max(60),
     mightCancel: z.boolean(), earlyWhenClosed: z.boolean(),
   })).max(1000),
+  bankRows: z.array(z.object({
+    id, accountId: z.string().max(200), ref: z.string().max(200).nullable(), date, type, amount, text: z.string().max(200),
+    status: z.enum(['new', 'done', 'skipped']), transactionId: id.nullable(),
+  })).max(100_000).default([]),
 }).refine((b) => {
   const known = new Set(b.categories.map((c) => c.id))
   return b.budgets.every((x) => known.has(x.categoryId)) &&
@@ -40,16 +44,22 @@ export const backupInput = z.object({
 
 /** Everything gets new ids, so a backup can never touch rows that belong to someone else. */
 export function restoreBackup(store: Store, userId: string, backup: BackupData) {
-  const fresh = new Map([...backup.categories, ...backup.recurring].map((x) => [x.id, crypto.randomUUID() as string]))
+  const fresh = new Map([...backup.categories, ...backup.recurring, ...backup.transactions].map((x) => [x.id, crypto.randomUUID() as string]))
   const mapped = (old: string | null) => (old === null ? null : (fresh.get(old) ?? null))
   store.atomic(() => {
+    const bank = store.getBank(userId)
     store.clear(userId)
     for (const c of backup.categories) store.saveCategory(userId, { ...c, id: fresh.get(c.id)! })
     for (const b of backup.budgets) store.saveBudget(userId, { ...b, categoryId: fresh.get(b.categoryId)! })
     for (const r of backup.recurring) store.saveRecurring(userId, { ...r, id: fresh.get(r.id)!, categoryId: mapped(r.categoryId) })
     for (const t of backup.transactions) {
-      store.saveTransaction(userId, { ...t, id: crypto.randomUUID(), categoryId: mapped(t.categoryId), recurringId: mapped(t.recurringId) })
+      store.saveTransaction(userId, { ...t, id: fresh.get(t.id)!, categoryId: mapped(t.categoryId), recurringId: mapped(t.recurringId) })
     }
+    for (const row of backup.bankRows) {
+      store.saveBankRow(userId, { ...row, id: crypto.randomUUID(), transactionId: mapped(row.transactionId) })
+    }
+    // The backup may be older than the latest fetch, so the next one starts over.
+    if (bank) store.saveBank(userId, { ...bank, lastTried: null, accounts: bank.accounts.map((a) => ({ ...a, syncedOn: null })) })
     store.saveSettings(userId, backup.settings)
   })
 }

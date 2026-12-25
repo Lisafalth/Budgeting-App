@@ -1,4 +1,4 @@
-import type { Budget, Category, Recurring, Settings, Transaction } from '../shared/types.ts'
+import type { BankConnection, BankRow, Budget, Category, Recurring, Settings, Transaction } from '../shared/types.ts'
 import { DEFAULT_SETTINGS, type Store, type TransactionFilter } from './store.ts'
 
 export interface UserData {
@@ -7,10 +7,12 @@ export interface UserData {
   budgets: Budget[]
   transactions: Transaction[]
   recurring: Recurring[]
+  bank: BankConnection | null
+  bankRows: BankRow[]
 }
 
 const emptyUser = (): UserData => ({
-  settings: { ...DEFAULT_SETTINGS }, categories: [], budgets: [], transactions: [], recurring: [],
+  settings: { ...DEFAULT_SETTINGS }, categories: [], budgets: [], transactions: [], recurring: [], bank: null, bankRows: [],
 })
 
 /** Keeps everything in memory. Used by the tests and by the browser-only preview. */
@@ -79,6 +81,7 @@ export class MemoryStore implements Store {
   deleteTransaction(userId: string, id: string) {
     const user = this.user(userId)
     user.transactions = user.transactions.filter((t) => t.id !== id)
+    for (const row of user.bankRows) if (row.transactionId === id) row.transactionId = null
   }
 
   listRecurring(userId: string) {
@@ -93,8 +96,21 @@ export class MemoryStore implements Store {
     for (const t of user.transactions) if (t.recurringId === id) t.recurringId = null
   }
 
+  getBank(userId: string) {
+    return structuredClone(this.user(userId).bank)
+  }
+  saveBank(userId: string, connection: BankConnection | null) {
+    this.user(userId).bank = structuredClone(connection)
+  }
+  listBankRows(userId: string) {
+    return structuredClone(this.user(userId).bankRows).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+  }
+  saveBankRow(userId: string, row: BankRow) {
+    this.upsert(this.user(userId).bankRows, row)
+  }
+
   clear(userId: string) {
-    this.users[userId] = emptyUser()
+    this.users[userId] = { ...emptyUser(), bank: this.user(userId).bank }
   }
 
   atomic<T>(work: () => T): T {

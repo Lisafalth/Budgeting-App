@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { secureHeaders } from 'hono/secure-headers'
 import { createApi } from '../api/app.ts'
+import type { BankClient } from '../api/bank.ts'
 import { todayIn } from '../shared/dates.ts'
 import { createAuth } from './auth.ts'
 import { SqliteStore } from './sqlite-store.ts'
@@ -14,11 +15,12 @@ export interface ServerOptions {
   secureCookies: boolean
   clientIpHeader?: string
   timeZone: string
+  bank?: BankClient
 }
 
-export function createServerApp({ db, timeZone, ...authOptions }: ServerOptions) {
+export function createServerApp({ db, timeZone, bank, ...authOptions }: ServerOptions) {
   const auth = createAuth({ db, ...authOptions })
-  const api = createApi({ store: new SqliteStore(db), today: () => todayIn(timeZone), currentUser: auth.currentUser })
+  const api = createApi({ store: new SqliteStore(db), today: () => todayIn(timeZone), currentUser: auth.currentUser, bank })
 
   const app = new Hono()
   app.use(secureHeaders({

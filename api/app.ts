@@ -1,10 +1,11 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { addMonths, isDate, periodOf } from '../shared/dates.ts'
+import { addDays, addMonths, isDate, periodOf } from '../shared/dates.ts'
 import { DEFAULT_CATEGORIES } from '../shared/defaults.ts'
 import { MAX_AMOUNT } from '../shared/money.ts'
 import { CATEGORY_COLORS, type BackupData, type Category, type DateStr, type Me, type Recurring, type Transaction } from '../shared/types.ts'
 import { backupInput, restoreBackup } from './backup.ts'
+import { BankError, connected, defaultFrom, getBankStatus, newConnection, syncBank, type BankClient } from './bank.ts'
 import { getOverview, getStats, postDue, skipToFuture } from './budget.ts'
 import type { Store } from './store.ts'
 
@@ -13,6 +14,8 @@ export interface ApiOptions {
   today: () => DateStr
   /** Who is asking. Null means not signed in. */
   currentUser: (request: Request) => { id: string; name: string } | null
+  /** Left out when the server has no key for the bank service. */
+  bank?: BankClient
 }
 
 /** An error whose message is meant to be shown to the person using the app. */
@@ -61,11 +64,12 @@ export function setUpUser(store: Store, userId: string) {
   })
 }
 
-export function createApi({ store, today, currentUser }: ApiOptions) {
+export function createApi({ store, today, currentUser, bank }: ApiOptions) {
   const app = new Hono<{ Variables: { userId: string; userName: string } }>().basePath('/api')
 
   app.onError((error, c) => {
     if (error instanceof UserError) return c.json({ error: error.message }, error.status)
+    if (error instanceof BankError) return c.json({ error: error.message }, 502)
     if (error instanceof z.ZodError) return c.json({ error: error.issues[0].message }, 400)
     if (error instanceof SyntaxError) return c.json({ error: 'That request could not be read' }, 400)
     console.error(error)
@@ -285,6 +289,7 @@ export function createApi({ store, today, currentUser }: ApiOptions) {
       budgets: store.listBudgets(userId),
       transactions: store.listTransactions(userId, {}),
       recurring: store.listRecurring(userId),
+      bankRows: store.listBankRows(userId),
     }, 200, { 'Content-Disposition': `attachment; filename="my-budget-${today()}.json"` })
   })
 
@@ -293,6 +298,135 @@ export function createApi({ store, today, currentUser }: ApiOptions) {
     const parsed = backupInput.safeParse(await c.req.json())
     if (!parsed.success) throw new UserError('That file is not a backup from this app')
     restoreBackup(store, c.var.userId, parsed.data)
+    return c.json({ ok: true })
+  })
+
+  function bankClient(): BankClient {
+    if (!bank) throw new UserError('The bank connection is not set up on this server')
+    return bank
+  }
+
+  app.get('/bank', (c) => c.json(getBankStatus(store, bank, c.var.userId)))
+
+  app.get('/bank/banks', async (c) => c.json(await bankClient().listBanks()))
+
+  app.post('/bank/connect', async (c) => {
+    const input = z.object({ bank: z.string().min(1).max(100) }).parse(await c.req.json())
+    const connection = newConnection(store.getBank(c.var.userId), input.bank)
+    const url = await bankClient().start(input.bank, connection.pending!.state)
+    store.saveBank(c.var.userId, connection)
+    return c.json({ url })
+  })
+
+  /** Runs when the person comes back from approving with BankID. */
+  app.post('/bank/finish', async (c) => {
+    const { userId } = c.var
+    const input = z.object({ code: z.string().min(1).max(2000), state: z.string().min(1).max(100) }).parse(await c.req.json())
+    const old = store.getBank(userId)
+    // The state shows that this person started the connection, and that the answer is not an old one.
+    if (!old?.pending || old.pending.state !== input.state || old.pending.until < Date.now()) {
+      throw new UserError('That approval is no longer valid. Connect the bank again.')
+    }
+    const session = await bankClient().finish(input.code)
+    store.saveBank(userId, connected(old, session, defaultFrom(store, userId, today())))
+    if (old.sessionId && old.sessionId !== session.sessionId) await bankClient().close(old.sessionId).catch(() => {})
+    return c.json({ ok: true })
+  })
+
+  app.put('/bank/accounts', async (c) => {
+    const { userId } = c.var
+    const input = z.array(z.object({ id: z.string().max(200), use: z.boolean(), from: date })).max(50).parse(await c.req.json())
+    const connection = store.getBank(userId)
+    if (!connection) throw new UserError('Connect your bank first')
+    if (input.some((a) => a.from > today() || a.from < addDays(today(), -730))) throw new UserError('Pick a start date within the last two years')
+    const accounts = connection.accounts.map((account) => {
+      const choice = input.find((a) => a.id === account.id)
+      if (!choice) return account
+      if (choice.use && account.currency !== 'SEK') throw new UserError('Only accounts in Swedish kronor can be used')
+      // An earlier start means fetching from the beginning again.
+      return { ...account, use: choice.use, from: choice.from, syncedOn: choice.from < account.from ? null : account.syncedOn }
+    })
+    store.saveBank(userId, { ...connection, accounts })
+    return c.json({ ok: true })
+  })
+
+  app.post('/bank/sync', async (c) => {
+    const { userId } = c.var
+    const { asked } = z.object({ asked: z.boolean() }).parse(await c.req.json())
+    const status = getBankStatus(store, bank, userId)
+    if (asked || status.due) await syncBank(store, bankClient(), userId, today())
+    return c.json({ ok: true })
+  })
+
+  app.delete('/bank', async (c) => {
+    const connection = store.getBank(c.var.userId)
+    store.saveBank(c.var.userId, null)
+    if (connection?.sessionId && bank) await bank.close(connection.sessionId).catch(() => {})
+    return c.json({ ok: true })
+  })
+
+  /** Carries out what the person chose for each payment. Either all of it happens or none does. */
+  app.post('/bank/review', async (c) => {
+    const { userId } = c.var
+    const choices = z.array(z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('add'), id, categoryId: id.nullable(), note: z.string().trim().max(120) }),
+      z.object({ kind: z.literal('match'), id, transactionId: id }),
+      z.object({ kind: z.literal('recurring'), id, recurringId: id }),
+      z.object({ kind: z.literal('skip'), id }),
+    ])).min(1).max(500).parse(await c.req.json())
+    store.atomic(() => {
+      const rows = new Map(store.listBankRows(userId).map((r) => [r.id, r]))
+      for (const choice of choices) {
+        const row = rows.get(choice.id)
+        if (!row || row.status !== 'new') throw new UserError('That payment has already been reviewed')
+        const add = (extra: Partial<Transaction>) => {
+          const transaction: Transaction = {
+            id: crypto.randomUUID(), type: row.type, amount: row.amount, date: row.date, countsOn: null, categoryId: null, note: row.text,
+            source: 'import', recurringId: null, externalId: null, createdAt: new Date().toISOString(), ...extra,
+          }
+          store.saveTransaction(userId, transaction)
+          return transaction.id
+        }
+        let transactionId: string | null = null
+        if (choice.kind === 'add') {
+          transactionId = add({ categoryId: checkCategory(userId, { type: row.type, categoryId: choice.categoryId }), note: choice.note })
+        } else if (choice.kind === 'match') {
+          const known = store.getTransaction(userId, choice.transactionId)
+          if (!known || known.type !== row.type || [...rows.values()].some((r) => r.transactionId === known.id)) {
+            throw new UserError('That entry can no longer be matched')
+          }
+          // The bank knows what was really paid.
+          store.saveTransaction(userId, { ...known, amount: row.amount })
+          transactionId = known.id
+        } else if (choice.kind === 'recurring') {
+          const item = findRecurring(userId, choice.recurringId)
+          if (!item.active || item.type !== row.type) throw new UserError('That payment can no longer be matched')
+          transactionId = add({
+            categoryId: item.categoryId, note: item.name, source: 'recurring', recurringId: item.id,
+            countsOn: item.nextDate === row.date ? null : item.nextDate,
+          })
+          store.saveRecurring(userId, { ...item, nextDate: addMonths(item.nextDate, item.everyMonths, item.day) })
+        }
+        const done = { ...row, status: choice.kind === 'skip' ? 'skipped' as const : 'done' as const, transactionId }
+        store.saveBankRow(userId, done)
+        rows.set(row.id, done)
+      }
+    })
+    return c.json({ ok: true })
+  })
+
+  /** Undo for payments that were added or skipped. */
+  app.post('/bank/reopen', async (c) => {
+    const { userId } = c.var
+    const ids = z.array(id).min(1).max(500).parse(await c.req.json())
+    store.atomic(() => {
+      for (const row of store.listBankRows(userId).filter((r) => ids.includes(r.id))) {
+        const added = row.transactionId ? store.getTransaction(userId, row.transactionId) : null
+        if (row.status !== 'skipped' && added?.source !== 'import') continue
+        if (added) store.deleteTransaction(userId, added.id)
+        store.saveBankRow(userId, { ...row, status: 'new', transactionId: null })
+      }
+    })
     return c.json({ ok: true })
   })
 

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { formatKr, formatRound } from '../../shared/money.ts'
 import type { Category, Overview, Transaction } from '../../shared/types.ts'
 import { useOverview } from './api.ts'
+import { BankCard } from './Bank.tsx'
 import { Donut } from './Donut.tsx'
 import { dayName, periodMonth, shortDate } from './format.ts'
 import { useSubscriptions } from './Subscriptions.tsx'
@@ -69,7 +70,7 @@ export function EntryRow({ entry, showDate }: { entry: Transaction; showDate?: b
   const { categories, open } = useApp()
   const category = categories.find((c) => c.id === entry.categoryId)
   const title = entry.note || category?.name || 'Income'
-  const detail = [showDate && dayName(entry.date), entry.note && category?.name, entry.source === 'recurring' && 'Recurring'].filter(Boolean).join(', ')
+  const detail = [showDate && dayName(entry.date), entry.note && category?.name, entry.source === 'recurring' && 'Recurring', entry.source === 'import' && 'From your bank'].filter(Boolean).join(', ')
   return (
     <li><button className="row" onClick={() => open({ kind: 'entry', entry })}>
       <CategoryIcon category={category} />
@@ -140,6 +141,7 @@ export function Home() {
     <div className="home">
       <PeriodPicker />
       <div className="areas">
+        <BankCard />
         <Hero data={data} />
         <Spending data={data} />
       </div>

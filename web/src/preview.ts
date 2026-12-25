@@ -1,11 +1,12 @@
 import { createApi } from '../../api/app.ts'
+import { BankError, type BankClient } from '../../api/bank.ts'
 import { MemoryStore, type UserData } from '../../api/memory-store.ts'
-import { addMonths, shiftPeriod, todayIn } from '../../shared/dates.ts'
+import { addDays, addMonths, shiftPeriod, todayIn } from '../../shared/dates.ts'
 import { DEFAULT_CATEGORIES } from '../../shared/defaults.ts'
-import type { Category, Recurring, Transaction } from '../../shared/types.ts'
+import type { BankRow, Category, Recurring, Transaction } from '../../shared/types.ts'
 import { setTransport } from './api.ts'
 
-const KEY = 'budget-preview-v4'
+const KEY = 'budget-preview-v5'
 const USER = { id: 'preview', name: 'Preview' }
 
 function sampleData(today: string): UserData {
@@ -66,6 +67,17 @@ function sampleData(today: string): UserData {
     budgets: Object.entries(limits).map(([categoryId, kr]) => ({ categoryId, from: firstMonth, amount: kr * 100 })),
     transactions,
     recurring,
+    bank: {
+      bank: 'Länsförsäkringar Bank', pending: null, sessionId: 'preview', status: 'active', notice: '',
+      validUntil: `${addDays(today, 150)}T12:00:00.000Z`, lastTried: Date.now(), lastSynced: Date.now(),
+      accounts: [{ id: 'main', uid: 'main', name: 'Main account', ending: '4821', currency: 'SEK', use: true, from: `${thisMonth}-01`, syncedOn: today }],
+    },
+    bankRows: ([
+      [0, 'expense', 64, 'Pressbyrån Centralen'], [1, 'expense', 231.4, 'ICA Nära'], [1, 'expense', 279, 'Kortköp Blomrum AB'],
+      [2, 'income', 150, 'Swish from Sam'], [3, 'expense', Math.round(389 * 0.95), 'ICA Kvantum'], [3, 'expense', 420, 'Vattenfall el'],
+    ] as [number, 'expense' | 'income', number, string][]).map(([daysAgo, type, kr, text], i): BankRow => ({
+      id: `bank-${9 - i}`, accountId: 'main', ref: null, date: addDays(today, -daysAgo), type, amount: Math.round(kr * 100), text, status: 'new', transactionId: null,
+    })),
   }
 }
 
@@ -87,10 +99,18 @@ function keep(store: MemoryStore) {
 
 let store: MemoryStore
 
+const pretendBank: BankClient = {
+  listBanks: async () => ['Länsförsäkringar Bank'],
+  start: async () => { throw new BankError("This preview can't connect to a real bank.") },
+  finish: async () => { throw new BankError("This preview can't connect to a real bank.") },
+  payments: async () => [],
+  close: async () => {},
+}
+
 export function startPreview() {
   store = new MemoryStore(load() ?? { [USER.id]: sampleData(todayIn()) })
   setTransport(async (path, init) => {
-    const api = createApi({ store, today: () => todayIn(), currentUser: () => USER })
+    const api = createApi({ store, today: () => todayIn(), currentUser: () => USER, bank: pretendBank })
     const response = await api.request(path, init)
     if (init.method !== 'GET') keep(store)
     return response

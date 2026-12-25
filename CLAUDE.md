@@ -14,6 +14,8 @@ Personal budgeting app. Used mostly on a phone, by one person now and maybe frie
 - A budget month is decided by `countsOn ?? date`, because a salary can arrive before the day it is due.
 - Categories with `saving: true` count as saved, never as spent.
 - A new field on stored data must also go into `api/backup.ts`, or restoring a backup loses it. Older backup files must still restore.
+- Payments from the bank are `BankRow`s. They change nothing until the person accepts them, and are kept afterwards so the same payment is never offered twice.
+- The bank's session and account keys (`sessionId`, `uid`) stay on the server: never in an API answer, a backup or a log.
 - Change the database only by adding a new entry to `MIGRATIONS`.
 - Server code runs directly in Node, so imports need `.ts` endings and only erasable TypeScript syntax works.
 
@@ -27,4 +29,4 @@ Run `npm run typecheck` and `npm test`, and look at the change at 390px wide in 
 
 ## Later
 
-Imported bank transactions: use `source: 'import'` and `externalId`, which the database already keeps unique per user.
+Import of statement files: turn each line into a `BankPayment` and send it through `newPayments`, so files and the bank connection share one review list.
