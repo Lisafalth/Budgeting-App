@@ -5,7 +5,7 @@ import { DEFAULT_CATEGORIES } from '../../shared/defaults.ts'
 import type { Category, Recurring, Transaction } from '../../shared/types.ts'
 import { setTransport } from './api.ts'
 
-const KEY = 'lisa-preview-v2'
+const KEY = 'budget-preview-v3'
 const USER = { id: 'preview', name: 'Preview' }
 
 export const PREVIEW = import.meta.env.MODE === 'preview'
@@ -73,12 +73,7 @@ function sampleData(today: string): UserData {
 
 function load(): Record<string, UserData> | null {
   try {
-    const saved: Record<string, UserData> | null = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    // Data saved by an earlier preview has no colours yet.
-    for (const category of saved?.[USER.id]?.categories ?? []) {
-      category.color ??= DEFAULT_CATEGORIES.find((c) => c.icon === category.icon)?.color ?? 'denim'
-    }
-    return saved
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null')
   } catch {
     return null
   }

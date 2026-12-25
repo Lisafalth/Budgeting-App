@@ -1,10 +1,12 @@
 import { ChartNoAxesColumn, House, List, Repeat, Plus, Settings as Gear, WalletCards } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { todayIn } from '../../shared/dates.ts'
 import type { Me } from '../../shared/types.ts'
 import { Activity } from './Activity.tsx'
 import { ApiError, useMe } from './api.ts'
 import { Budget } from './Budget.tsx'
 import { CategorySheet, EntrySheet, RecurringSheet } from './Forms.tsx'
+import { longDate } from './format.ts'
 import { Home } from './Home.tsx'
 import { Preferences } from './Preferences.tsx'
 import { PREVIEW } from './preview.ts'
@@ -60,15 +62,14 @@ function Shell({ me }: { me: Me }) {
   }
   return (
     <AppProvider value={app}>
-      <div className="shell" data-page={page}>
-        <header className="top"><b className="logo">My budget</b>{PREVIEW && <span>Preview with sample data</span>}
+      <div className="shell">
+        <header className="top"><span>{longDate(todayIn())}</span>{PREVIEW && <span className="tag">Sample data</span>}
           <a className="icon-button" href="#preferences" aria-label="Preferences"><Gear aria-hidden /></a>
         </header>
         <nav aria-label="Main">
           <b className="logo">My budget</b>
-          {TABS.slice(0, 2).map(link)}
+          <div className="tabs">{TABS.map(link)}</div>
           <button className="add" onClick={() => setSheet({ kind: 'entry' })}><Plus aria-hidden /><span>Add</span></button>
-          {TABS.slice(2).map(link)}
           <div className="wide-only">{link('activity')}</div>
           <div className="wide-only last">{link('preferences')}</div>
         </nav>

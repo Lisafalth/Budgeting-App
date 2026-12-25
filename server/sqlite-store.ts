@@ -71,11 +71,11 @@ const MIGRATIONS = [
     WHERE type = 'expense' AND category_id IN (SELECT id FROM categories WHERE icon = 'tv');
   `,
   `
-  ALTER TABLE categories ADD COLUMN color TEXT NOT NULL DEFAULT 'denim';
+  ALTER TABLE categories ADD COLUMN color TEXT NOT NULL DEFAULT 'brown';
   UPDATE categories SET color = CASE icon
-    WHEN 'home' THEN 'clay' WHEN 'zap' THEN 'sky' WHEN 'basket' THEN 'leaf' WHEN 'food' THEN 'coral'
-    WHEN 'bus' THEN 'blue' WHEN 'tv' THEN 'lavender' WHEN 'heart' THEN 'rose' WHEN 'bag' THEN 'apricot'
-    WHEN 'ticket' THEN 'teal' WHEN 'piggy' THEN 'sage' WHEN 'dots' THEN 'stone' ELSE 'denim' END;
+    WHEN 'home' THEN 'blue' WHEN 'zap' THEN 'sky' WHEN 'basket' THEN 'green' WHEN 'food' THEN 'pink'
+    WHEN 'bus' THEN 'violet' WHEN 'tv' THEN 'indigo' WHEN 'heart' THEN 'coral' WHEN 'bag' THEN 'orange'
+    WHEN 'ticket' THEN 'teal' WHEN 'piggy' THEN 'mint' WHEN 'dots' THEN 'grey' ELSE 'brown' END;
   `,
 ]
 

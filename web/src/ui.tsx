@@ -50,9 +50,9 @@ export function PeriodPicker() {
       <div aria-live="polite">
         <strong>{periodName(period)}</strong>
         {settings.monthStartDay !== 1 && <span>{periodDates(period, settings.monthStartDay)}</span>}
+        {period === currentPeriod ? <span>This month</span> : <button className="text-button" onClick={() => setPeriod(currentPeriod)}>Back to this month</button>}
       </div>
       <button className="icon-button" aria-label="Next month" onClick={() => setPeriod(shiftPeriod(period, 1))}><ChevronRight /></button>
-      {period !== currentPeriod && <button className="text-button" onClick={() => setPeriod(currentPeriod)}>This month</button>}
     </div>
   )
 }

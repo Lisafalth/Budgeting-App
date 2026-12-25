@@ -23,7 +23,7 @@ function SubscriptionRow({ item, month }: { item: Recurring; month?: Overview })
   const paid = month?.transactions.find((t) => t.recurringId === item.id)
   const when = !item.active ? 'Cancelled or paused'
     : paid ? `Paid ${shortDate(paid.date)}, next ${shortDate(item.nextDate)}`
-    : `Next payment ${shortDate(item.nextDate)}`
+    : `Next ${shortDate(item.nextDate)}`
   const mark = () => save.mutate(
     { method: 'PUT', path: `/recurring/${item.id}`, body: { ...item, mightCancel: !item.mightCancel } },
     { onError: (error) => toast(error.message) },

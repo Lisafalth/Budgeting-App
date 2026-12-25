@@ -4,6 +4,7 @@ import { shiftPeriod } from '../../shared/dates.ts'
 import { formatRound } from '../../shared/money.ts'
 import type { Stats as StatsData } from '../../shared/types.ts'
 import { useOverview, useStats } from './api.ts'
+import { Donut } from './Donut.tsx'
 import { periodMonth, periodName, periodShort, shortDate } from './format.ts'
 import { CategoryIcon, Empty, LoadProblem, PeriodPicker, useApp } from './ui.tsx'
 
@@ -92,7 +93,7 @@ function Months({ data }: { data: StatsData }) {
 
 function Change({ now, before }: { now: number; before: number }) {
   const diff = now - before
-  if (Math.abs(diff) < 100) return <small>Same as last month</small>
+  if (Math.abs(diff) < 100) return <small>No change</small>
   const Icon = diff > 0 ? ArrowUp : ArrowDown
   return <small><Icon size={14} aria-hidden />{formatRound(Math.abs(diff))} {diff > 0 ? 'more' : 'less'}</small>
 }
@@ -101,9 +102,13 @@ export function Stats() {
   const { period, currentPeriod, categories } = useApp()
   const { data, error, refetch } = useStats(period)
   const overview = useOverview(period)
+  const [selected, setSelected] = useState<string | null>(null)
   if (error) return <LoadProblem error={error} retry={refetch} />
   if (!data) return null
   const diff = data.spent - data.previousSpentSamePoint
+  const slices = data.categories
+    .filter((c) => c.spent > 0)
+    .map((c) => ({ category: categories.find((x) => x.id === c.categoryId)!, amount: c.spent }))
   const largest = Math.max(...data.categories.map((c) => c.spent), 1)
   const before = periodMonth(shiftPeriod(data.period, -1))
   const point = period === currentPeriod ? `at this point in ${before}` : `in ${before}`
@@ -114,8 +119,7 @@ export function Stats() {
       <PeriodPicker />
       {data.spent === 0 && !data.hasPrevious ? <Empty title="No spending to show">Once you add purchases, this page shows where your money went.</Empty> : <>
         <section className="summary">
-          <p>Spent in {periodMonth(data.period)}</p>
-          <strong className="figure">{formatRound(data.spent)}</strong>
+          <Donut icons thickness={12} slices={slices} label={`Spent in ${periodMonth(data.period)}`} selected={selected} onSelect={setSelected} />
           <p className="hero-note">
             {data.hasPrevious && (Math.abs(diff) < 100 ? `The same as ${point}.` : `${formatRound(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${point}.`)}
             {saved > 0 && period < currentPeriod && ` You kept ${formatRound(saved)} of your income.`}

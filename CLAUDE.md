@@ -16,7 +16,7 @@ Personal budgeting app. Used mostly on a phone, by one person now and maybe frie
 
 ## Look
 
-Deep green, warm pink (never purple-tinted) and white. No yellow, no plant drawings, no "Lisa" as a name in the app. Each category has its own soft colour from `CATEGORY_COLORS`, used for its icon and its bars everywhere. Anton only for page titles and headline figures; everything else in Schibsted Grotesk.
+White rounded cards on a soft blush background, a floating menu, warm pink (never purple-tinted) for main buttons. No yellow, no emojis, no plant drawings, no "Lisa" as a name in the app. Each category has its own bright colour from `CATEGORY_COLORS`, used for its icon, bars and slice of the spending circle everywhere. Playfair Display only for page titles and the month name; everything else, figures included, in Schibsted Grotesk.
 
 ## Before saying it is done
 

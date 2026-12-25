@@ -211,7 +211,7 @@ export function CategorySheet({ category, limit = 0, onClose }: { category?: Cat
   const [name, setName] = useState(category?.name ?? '')
   const [icon, setIcon] = useState(category?.icon ?? 'dots')
   const [color, setColor] = useState(() =>
-    category?.color ?? CATEGORY_COLORS.find((c) => !categories.some((x) => !x.archived && x.color === c)) ?? 'stone')
+    category?.color ?? CATEGORY_COLORS.find((c) => !categories.some((x) => !x.archived && x.color === c)) ?? 'grey')
   const [amount, setAmount] = useState(limit ? amountInput(limit) : '')
   const summary = overview.data?.categories.find((c) => c.categoryId === category?.id)
   const committed = summary ? summary.spent + summary.upcoming : 0

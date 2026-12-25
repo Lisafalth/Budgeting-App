@@ -1,8 +1,10 @@
 import { ChevronRight, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
 import { formatKr, formatRound } from '../../shared/money.ts'
 import type { Category, Overview, Transaction } from '../../shared/types.ts'
 import { useOverview } from './api.ts'
-import { dayName, shortDate } from './format.ts'
+import { Donut } from './Donut.tsx'
+import { dayName, periodMonth, shortDate } from './format.ts'
 import { useSubscriptions } from './Subscriptions.tsx'
 import { CategoryIcon, Empty, LoadProblem, PeriodPicker, useApp } from './ui.tsx'
 
@@ -76,6 +78,46 @@ export function EntryRow({ entry, showDate }: { entry: Transaction; showDate?: b
   )
 }
 
+const SHOWN = 5
+
+function Spending({ data }: { data: Overview }) {
+  const { categories, period } = useApp()
+  const [selected, setSelected] = useState<string | null>(null)
+  const slices = data.categories
+    .filter((c) => c.spent > 0)
+    .sort((a, b) => b.spent - a.spent)
+    .map((c) => ({ category: categories.find((x) => x.id === c.categoryId)!, amount: c.spent }))
+  const over = data.categories.filter((c) => c.budget > 0 && c.spent + c.upcoming > c.budget)
+  // One leftover category takes the same room as "1 more", so show it by name.
+  const listed = slices.length === SHOWN + 1 ? slices : slices.slice(0, SHOWN)
+  const rest = slices.slice(listed.length)
+  return (
+    <section>
+      <h2>Spending by category <a href="#stats">Details</a></h2>
+      {slices.length === 0 ? <Empty title="Nothing spent yet">Your purchases show up here, sorted by category.</Empty> : (
+        <div className="spending">
+          <Donut slices={slices} label={`Spent in ${periodMonth(period)}`} selected={selected} onSelect={setSelected} />
+          <ul className="key">
+            {listed.map(({ category, amount }) => (
+              <li key={category.id}>
+                <button data-color={category.color} aria-pressed={selected === category.id} onClick={() => setSelected(selected === category.id ? null : category.id)}>
+                  <i /><span>{category.name}</span><b>{formatRound(amount)}</b>
+                </button>
+              </li>
+            ))}
+            {rest.length > 0 && <li><a href="#stats"><i /><span>{rest.length} more</span><b>{formatRound(rest.reduce((sum, s) => sum + s.amount, 0))}</b></a></li>}
+          </ul>
+        </div>
+      )}
+      {over.length > 0 && (
+        <a className="warning" href="#budget"><TriangleAlert size={18} aria-hidden />
+          <span>Over the limit: {over.map((c) => `${categories.find((x) => x.id === c.categoryId)!.name} by ${formatRound(c.spent + c.upcoming - c.budget)}`).join(', ')}</span>
+        </a>
+      )}
+    </section>
+  )
+}
+
 function SubscriptionsCard() {
   const { active, perMonth } = useSubscriptions()
   return (
@@ -89,26 +131,17 @@ function SubscriptionsCard() {
 }
 
 export function Home() {
-  const { period, categories, open } = useApp()
+  const { period, categories } = useApp()
   const { data, error, refetch } = useOverview(period)
   if (error) return <LoadProblem error={error} retry={refetch} />
   if (!data) return null
-  const meters = data.categories
-    .filter((c) => c.budget > 0 || c.spent > 0 || c.upcoming > 0)
-    .sort((a, b) => b.spent + b.upcoming - (a.spent + a.upcoming))
   return (
     <div className="home">
       <PeriodPicker />
-      <Hero data={data} />
-      <section className="areas">
-        <h2>Your categories</h2>
-        {meters.length === 0
-          ? <Empty title="No limits yet">Set limits under Budget and they show up here as you spend.</Empty>
-          : <div className="meters">{meters.map((m) => {
-              const category = categories.find((c) => c.id === m.categoryId)!
-              return <CategoryMeter key={m.categoryId} {...m} category={category} onClick={() => !category.archived && open({ kind: 'category', category, limit: m.budget })} />
-            })}</div>}
-      </section>
+      <div className="areas">
+        <Hero data={data} />
+        <Spending data={data} />
+      </div>
       <div className="aside">
         <SubscriptionsCard />
         {data.upcoming.length > 0 && (
