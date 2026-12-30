@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { queryClient, request, useSave } from './api.ts'
+import { BankSettings } from './Bank.tsx'
 import { Sheet, useApp } from './ui.tsx'
 
 function Backup() {
@@ -138,6 +139,7 @@ export function Preferences() {
         </label>
         <p className="hint">Use your payday to budget from salary to salary. With 25, January runs from 25 December to 24 January.</p>
       </section>
+      <BankSettings />
       {import.meta.env.MODE === 'preview' ? (
         <section>
           <h2>Preview data</h2>

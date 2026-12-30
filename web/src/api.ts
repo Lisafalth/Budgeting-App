@@ -1,5 +1,5 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query'
-import type { Me, Overview, PeriodKey, Recurring, Stats, Transaction } from '../../shared/types.ts'
+import type { BankStatus, Me, Overview, PeriodKey, Recurring, Stats, Transaction } from '../../shared/types.ts'
 
 type Transport = (path: string, init: RequestInit) => Promise<Response>
 let transport: Transport = (path, init) => fetch(path, init)
@@ -45,6 +45,7 @@ export const useOverview = (period: PeriodKey) =>
 export const useStats = (period: PeriodKey) =>
   useQuery({ queryKey: ['stats', period], queryFn: () => request<Stats>('GET', `/stats/${period}`), placeholderData: (old) => old })
 export const useRecurring = () => useQuery({ queryKey: ['recurring'], queryFn: () => request<Recurring[]>('GET', '/recurring') })
+export const useBank = () => useQuery({ queryKey: ['bank'], queryFn: () => request<BankStatus>('GET', '/bank') })
 export const useSearch = (search: string) =>
   useQuery({
     queryKey: ['search', search],

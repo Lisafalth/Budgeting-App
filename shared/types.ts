@@ -49,10 +49,10 @@ export interface Transaction {
    * still belongs to the month that starts on the 25th.
    */
   countsOn: DateStr | null
-  /** "import" is reserved for a future bank connection or file import. */
+  /** "import" came from the bank and was approved in the review list. */
   source: 'manual' | 'recurring' | 'import'
   recurringId: string | null
-  /** The bank's own id for imported rows, so the same row is never added twice. */
+  /** Not used yet. Payments from the bank are kept apart by their BankRow instead. */
   externalId: string | null
   createdAt: string
 }
@@ -139,6 +139,87 @@ export interface Me {
   currentPeriod: PeriodKey
 }
 
+export interface BankAccount {
+  /** Stays the same when the bank is connected again, unlike the uid. */
+  id: string
+  /** The bank service's name for the account, valid for the current approval only. */
+  uid: string
+  name: string
+  /** The last digits of the account number, to tell accounts apart. */
+  ending: string
+  currency: string
+  /** Whether the person wants payments from this account. */
+  use: boolean
+  /** Payments before this date are never fetched. */
+  from: DateStr
+  /** The last day payments were fetched. Null until the first time. */
+  syncedOn: DateStr | null
+}
+
+export interface BankConnection {
+  bank: string
+  /** Set while the person is away approving with their bank. */
+  pending: { state: string; bank: string; until: number } | null
+  sessionId: string | null
+  /** When the approval ends, as an ISO time. */
+  validUntil: string | null
+  status: 'pending' | 'active' | 'expired'
+  accounts: BankAccount[]
+  /** Times in milliseconds. */
+  lastTried: number | null
+  lastSynced: number | null
+  /** Something the person should know about the latest fetch. */
+  notice: string
+}
+
+/**
+ * A payment as the bank reported it. Rows are kept after they are reviewed, so
+ * the same payment is never offered twice.
+ */
+export interface BankRow {
+  id: string
+  accountId: string
+  /** The bank's own reference. Not every bank gives one, and it can arrive late. */
+  ref: string | null
+  date: DateStr
+  type: EntryType
+  amount: Ore
+  text: string
+  status: 'new' | 'done' | 'skipped'
+  /** The entry it was added as, or matched with. */
+  transactionId: string | null
+}
+
+export type BankSuggestion =
+  /** Already in the app, as an entry typed in by hand or posted by a recurring item. */
+  | { kind: 'match'; transactionId: string; name: string; date: DateStr; amount: Ore }
+  /** The payment of a recurring item that the app expects within days. */
+  | { kind: 'recurring'; recurringId: string; name: string; date: DateStr; amount: Ore }
+  /** Money moved between the person's own accounts. */
+  | { kind: 'skip' }
+  | { kind: 'add'; categoryId: string | null }
+
+export interface ReviewItem {
+  id: string
+  account: string
+  date: DateStr
+  type: EntryType
+  amount: Ore
+  text: string
+  suggestion: BankSuggestion
+}
+
+export interface BankStatus {
+  /** False when the server has no key for the bank service. */
+  available: boolean
+  connection: (Pick<BankConnection, 'bank' | 'status' | 'validUntil' | 'lastSynced' | 'notice'> & {
+    accounts: Omit<BankAccount, 'uid' | 'syncedOn'>[]
+  }) | null
+  /** True when enough time has passed to fetch again without being asked. */
+  due: boolean
+  toReview: ReviewItem[]
+}
+
 /** Everything one person has in the app. This is what a downloaded backup contains. */
 export interface BackupData {
   app: 'my-budget'
@@ -148,4 +229,5 @@ export interface BackupData {
   budgets: Budget[]
   transactions: Transaction[]
   recurring: Recurring[]
+  bankRows: BankRow[]
 }

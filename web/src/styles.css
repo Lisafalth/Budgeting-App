@@ -145,7 +145,7 @@ nav a svg { width: 22px; height: 22px; }
 .empty { padding: 12px 0; display: grid; gap: 6px; justify-items: start; }
 .empty p { color: var(--soft); }
 
-.activity > h1, .subscriptions > h1, .budget > h1, .stats > h1, .preferences > h1 { padding: 14px 0 4px; }
+.activity > h1, .subscriptions > h1, .budget > h1, .stats > h1, .bank > h1, .preferences > h1 { padding: 14px 0 4px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .search { position: relative; flex: 1 1 200px; }
 .search svg { position: absolute; left: 14px; top: 14px; color: var(--soft); }
@@ -173,6 +173,16 @@ main .plan.pink { background: var(--pink); color: var(--on-pink); }
 .mark[aria-pressed='true'] span::before { content: '✓ '; }
 main .maybe { padding-top: 16px; }
 .maybe p { color: var(--soft); font-size: 15px; margin-top: 4px; }
+
+/* Bank */
+.bank-card { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 12px 12px 18px; border-radius: var(--radius); background: var(--bg); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+.bank-card > span:nth-child(2) { flex: 1; display: grid; line-height: 1.3; }
+.review { padding: 8px 0 12px; }
+.review + .review { border-top: 1px solid var(--line); }
+.review .row { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.review-choice { display: flex; gap: 8px; }
+.review-choice select { flex: 1; text-overflow: ellipsis; }
+.accept { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--pink); color: var(--on-pink); }
 
 /* Statistics */
 .ranking li { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; row-gap: 5px; padding: 10px 0; }
@@ -291,7 +301,8 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
   .donut .middle strong { font-size: 25px; }
   .with-icons .middle strong { font-size: 36px; }
   .key button, .key a { font-size: 15px; }
-  .activity { max-width: 760px; }
+  .activity, .bank { max-width: 760px; }
+  .bank-card { margin-top: 20px; }
   .preferences { max-width: 560px; }
   dialog { margin: auto; max-width: 480px; border-radius: 28px; }
   .toast { bottom: 28px; }

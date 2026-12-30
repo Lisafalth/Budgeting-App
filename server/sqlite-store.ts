@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { DEFAULT_SETTINGS, type Store, type TransactionFilter } from '../api/store.ts'
-import type { Budget, Category, Recurring, Settings, Transaction } from '../shared/types.ts'
+import type { BankConnection, BankRow, Budget, Category, Recurring, Settings, Transaction } from '../shared/types.ts'
 
 /** Each entry upgrades the database by one version. Add new ones at the end; never edit old ones. */
 const MIGRATIONS = [
@@ -88,6 +88,26 @@ const MIGRATIONS = [
   DROP INDEX transactions_user_date;
   CREATE INDEX transactions_user_date ON transactions(user_id, coalesce(counts_on, date));
   `,
+  `
+  CREATE TABLE bank_connections (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    data TEXT NOT NULL
+  );
+  CREATE TABLE bank_rows (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    account_id TEXT NOT NULL,
+    ref TEXT,
+    date TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('expense', 'income')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    text TEXT NOT NULL,
+    status TEXT NOT NULL,
+    transaction_id TEXT REFERENCES transactions(id) ON DELETE SET NULL
+  );
+  CREATE INDEX bank_rows_user ON bank_rows(user_id, date);
+  CREATE INDEX bank_rows_transaction ON bank_rows(transaction_id);
+  `,
 ]
 
 export function openDatabase(path: string): Database.Database {
@@ -115,6 +135,10 @@ const toRecurring = (r: Row): Recurring => ({
 const toTransaction = (r: Row): Transaction => ({
   id: r.id, type: r.type, amount: r.amount, date: r.date, countsOn: r.counts_on, categoryId: r.category_id, note: r.note,
   source: r.source, recurringId: r.recurring_id, externalId: r.external_id, createdAt: r.created_at,
+})
+const toBankRow = (r: Row): BankRow => ({
+  id: r.id, accountId: r.account_id, ref: r.ref, date: r.date, type: r.type, amount: r.amount,
+  text: r.text, status: r.status, transactionId: r.transaction_id,
 })
 
 export class SqliteStore implements Store {
@@ -202,7 +226,27 @@ export class SqliteStore implements Store {
     this.db.prepare('DELETE FROM recurring WHERE id = ? AND user_id = ?').run(id, userId)
   }
 
+  getBank(userId: string): BankConnection | null {
+    const data = this.db.prepare('SELECT data FROM bank_connections WHERE user_id = ?').pluck().get(userId) as string | undefined
+    return data ? JSON.parse(data) : null
+  }
+  saveBank(userId: string, connection: BankConnection | null) {
+    if (!connection) this.db.prepare('DELETE FROM bank_connections WHERE user_id = ?').run(userId)
+    else this.db.prepare('INSERT INTO bank_connections (user_id, data) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data').run(userId, JSON.stringify(connection))
+  }
+  listBankRows(userId: string) {
+    return (this.db.prepare('SELECT * FROM bank_rows WHERE user_id = ? ORDER BY date DESC, id DESC').all(userId) as Row[]).map(toBankRow)
+  }
+  saveBankRow(userId: string, row: BankRow) {
+    this.db.prepare(`
+      INSERT INTO bank_rows (id, user_id, account_id, ref, date, type, amount, text, status, transaction_id)
+      VALUES (@id, @userId, @accountId, @ref, @date, @type, @amount, @text, @status, @transactionId)
+      ON CONFLICT(id) DO UPDATE SET ref = @ref, status = @status, transaction_id = @transactionId WHERE user_id = @userId
+    `).run({ ...row, userId })
+  }
+
   clear(userId: string) {
+    this.db.prepare('DELETE FROM bank_rows WHERE user_id = ?').run(userId)
     this.db.prepare('DELETE FROM transactions WHERE user_id = ?').run(userId)
     this.db.prepare('DELETE FROM recurring WHERE user_id = ?').run(userId)
     this.db.prepare('DELETE FROM categories WHERE user_id = ?').run(userId)
